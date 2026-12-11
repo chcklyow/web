@@ -1,1 +1,700 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>lakeside — live seasons & dolphins</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #090b10;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      user-select: none;
+    }
+    canvas {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      image-rendering: pixelated;
+      cursor: pointer;
+    }
+    .back-pill {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 20;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(14, 18, 26, 0.52);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #f8fafc;
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 11px;
+      text-decoration: none;
+      text-transform: lowercase;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+      will-change: transform, opacity;
+    }
+    .back-pill span.arrow {
+      color: #34d399;
+      display: inline-block;
+      will-change: transform;
+    }
+    .hud {
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 10;
+      font-size: 11px;
+      text-transform: lowercase;
+    }
+    .panel {
+      background: rgba(14, 18, 26, 0.52);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 10px 14px;
+      border-radius: 14px;
+      pointer-events: auto;
+      will-change: transform, opacity;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+    }
+    .header-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #fff;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 8px #4ade80;
+      will-change: transform, opacity;
+    }
+    .row-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 5px;
+    }
+    .row-label {
+      color: rgba(255, 255, 255, 0.5);
+      min-width: 44px;
+      font-size: 10px;
+    }
+    button {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #cbd5e1;
+      padding: 4px 9px;
+      border-radius: 7px;
+      font-family: inherit;
+      font-size: 10.5px;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+    }
+    button:hover {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+    }
+    button.active {
+      background: rgba(255, 255, 255, 0.26);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.55);
+    }
+    button.action-btn {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+    }
+    button.action-btn:hover {
+      background: rgba(56, 189, 248, 0.32);
+    }
+    .hint {
+      color: rgba(255, 255, 255, 0.45);
+      font-size: 10px;
+      margin-top: 7px;
+    }
+  </style>
+</head>
+<body>
+  <a href="../" class="back-pill" id="back-pill">
+    <span class="arrow">←</span>
+    <span>danarr.my.id</span>
+  </a>
 
+  <canvas id="scene"></canvas>
+
+  <div class="hud" id="hud">
+    <div class="panel">
+      <div class="header-row">
+        <span class="dot" id="live-dot"></span>
+        <span id="clock-display">00:00:00</span>
+        <span>·</span>
+        <span id="status-label">memuat...</span>
+      </div>
+
+      <div class="row-group" id="time-controls">
+        <span class="row-label">waktu</span>
+        <button data-time="auto" class="active">live</button>
+        <button data-time="pagi">pagi</button>
+        <button data-time="sore">sore</button>
+        <button data-time="malam">malam</button>
+      </div>
+
+      <div class="row-group" id="season-controls">
+        <span class="row-label">musim</span>
+        <button data-season="auto" class="active">auto</button>
+        <button data-season="semi">semi</button>
+        <button data-season="panas">panas</button>
+        <button data-season="gugur">gugur</button>
+        <button data-season="salju">salju</button>
+        <button id="btn-dolphin" class="action-btn">🐬 lompat</button>
+      </div>
+
+      <div class="hint">klik permukaan danau untuk memanggil lumba-lumba</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d', { alpha: false });
+
+    let W = 280;
+    let H = 180;
+    let timeOverride = 'auto';
+    let seasonOverride = 'auto';
+
+    const BAYER = [
+      [ 0,  8,  2, 10],
+      [12,  4, 14,  6],
+      [ 3, 11,  1,  9],
+      [15,  7, 13,  5]
+    ];
+
+    const TIME_PALETTES = {
+      pagi: {
+        label: 'pagi',
+        skyTop: [68, 146, 214],
+        skyBot: [196, 234, 244],
+        sunColor: [255, 250, 212],
+        waterTop: [78, 162, 192],
+        waterBot: [38, 102, 138],
+        starAlpha: 0,
+        ambientDarkness: 1.0
+      },
+      sore: {
+        label: 'sore',
+        skyTop: [86, 46, 94],
+        skyBot: [248, 146, 62],
+        sunColor: [255, 206, 105],
+        waterTop: [198, 106, 66],
+        waterBot: [62, 46, 76],
+        starAlpha: 0.18,
+        ambientDarkness: 0.88
+      },
+      malam: {
+        label: 'malam',
+        skyTop: [9, 15, 34],
+        skyBot: [26, 46, 82],
+        sunColor: [214, 230, 255],
+        waterTop: [20, 40, 72],
+        waterBot: [9, 18, 38],
+        starAlpha: 1.0,
+        ambientDarkness: 0.45
+      }
+    };
+
+    const SEASON_PALETTES = {
+      semi: {
+        label: 'musim semi',
+        trunk: [64, 46, 38],
+        leafDark: [44, 104, 56],
+        leafMid: [104, 178, 84],
+        leafLight: [244, 176, 204],
+        grassDark: [52, 112, 54],
+        grassLight: [148, 202, 92],
+        particle: [255, 196, 220],
+        particleMode: 'petal',
+        dolphinChance: 0.7
+      },
+      panas: {
+        label: 'musim panas',
+        trunk: [56, 38, 30],
+        leafDark: [28, 78, 38],
+        leafMid: [76, 148, 56],
+        leafLight: [176, 216, 88],
+        grassDark: [42, 94, 44],
+        grassLight: [128, 182, 72],
+        particle: [245, 255, 185],
+        particleMode: 'firefly',
+        dolphinChance: 1.0
+      },
+      gugur: {
+        label: 'musim gugur',
+        trunk: [52, 32, 26],
+        leafDark: [112, 38, 24],
+        leafMid: [212, 94, 34],
+        leafLight: [248, 184, 58],
+        grassDark: [88, 56, 34],
+        grassLight: [184, 118, 48],
+        particle: [242, 132, 46],
+        particleMode: 'leaf',
+        dolphinChance: 0.65
+      },
+      salju: {
+        label: 'musim salju',
+        trunk: [46, 48, 58],
+        leafDark: [58, 78, 98],
+        leafMid: [148, 176, 202],
+        leafLight: [236, 244, 255],
+        grassDark: [132, 156, 182],
+        grassLight: [228, 238, 250],
+        particle: [245, 250, 255],
+        particleMode: 'snow',
+        dolphinChance: 0.45
+      }
+    };
+
+    gsap.from('#hud', { y: 24, opacity: 0, duration: 0.8, ease: 'power3.out' });
+    gsap.from('#back-pill', { y: -16, opacity: 0, duration: 0.65, ease: 'power3.out' });
+    gsap.to('#live-dot', {
+      scale: 1.35,
+      opacity: 0.6,
+      duration: 1.2,
+      repeat: -1,
+      yoyo: true,
+      ease: 'sine.inOut'
+    });
+
+    const backPill = document.getElementById('back-pill');
+    const backArrow = backPill.querySelector('.arrow');
+    backPill.addEventListener('pointerenter', () => {
+      gsap.to(backArrow, { x: -3, duration: 0.2, ease: 'power2.out' });
+    });
+    backPill.addEventListener('pointerleave', () => {
+      gsap.to(backArrow, { x: 0, duration: 0.2, ease: 'power2.out' });
+    });
+
+    const dolphins = [
+      { active: false, nx: 0.35, ny: 0.78, angle: -0.8, scale: 1.0, dir: 1, tl: null },
+      { active: false, nx: 0.42, ny: 0.80, angle: -0.8, scale: 0.82, dir: 1, tl: null }
+    ];
+    const splashes = [];
+    const ripples = [];
+
+    function spawnSplash(nx, ny, count = 14) {
+      ripples.push({ nx, ny, radius: 1, alpha: 0.9 });
+      for (let i = 0; i < count; i++) {
+        splashes.push({
+          nx,
+          ny,
+          vx: (Math.random() - 0.5) * 0.16,
+          vy: -(0.08 + Math.random() * 0.14),
+          life: 1.0
+        });
+      }
+    }
+
+    dolphins.forEach(d => {
+      d.tl = gsap.timeline({
+        paused: true,
+        onStart: () => { d.active = true; spawnSplash(d.nx, 0.74, 14); },
+        onComplete: () => { d.active = false; spawnSplash(d.nx, 0.74, 12); }
+      });
+    });
+
+    function triggerDolphinJump(customNx = null, pair = true) {
+      const startNx = customNx !== null ? customNx : (0.18 + Math.random() * 0.38);
+      const dir = startNx < 0.38 ? 1 : -1;
+      const jumpSpan = (0.14 + Math.random() * 0.06) * dir;
+      const peakHeight = 0.21 + Math.random() * 0.05;
+      const waterLevel = 0.75;
+
+      dolphins.forEach((d, i) => {
+        if ((i === 1 && !pair) || d.active) return;
+        const offset = i * 0.045 * dir;
+        const sX = Math.min(0.68, Math.max(0.10, startNx + offset));
+        const eX = Math.min(0.72, Math.max(0.08, sX + jumpSpan));
+
+        d.dir = dir;
+        d.nx = sX;
+        d.ny = waterLevel + 0.04;
+        d.angle = dir === 1 ? -1.05 : -2.09;
+
+        d.tl.clear();
+        const delay = i * 0.22;
+        d.tl.to(d, { nx: eX, duration: 1.35, ease: 'none' }, delay)
+            .to(d, { ny: waterLevel - peakHeight, duration: 0.675, ease: 'power2.out' }, delay)
+            .to(d, { ny: waterLevel + 0.05, duration: 0.675, ease: 'power2.in' }, delay + 0.675)
+            .to(d, { angle: dir === 1 ? 1.05 : -4.18, duration: 1.35, ease: 'sine.inOut' }, delay);
+        d.tl.restart(true);
+      });
+    }
+
+    function scheduleAutoDolphin() {
+      gsap.delayedCall(5 + Math.random() * 7, () => {
+        const { season } = getActiveEnv();
+        if (Math.random() <= season.dolphinChance) {
+          triggerDolphinJump(null, Math.random() > 0.35);
+        }
+        scheduleAutoDolphin();
+      });
+    }
+    scheduleAutoDolphin();
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+      if (ny >= 0.64) triggerDolphinJump(nx, true);
+    });
+
+    document.getElementById('btn-dolphin').addEventListener('click', () => triggerDolphinJump(null, true));
+
+    document.querySelectorAll('#time-controls button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        timeOverride = btn.dataset.time;
+        document.querySelectorAll('#time-controls button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('#season-controls button[data-season]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        seasonOverride = btn.dataset.season;
+        document.querySelectorAll('#season-controls button[data-season]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    const particles = Array.from({ length: 38 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      speedX: (Math.random() - 0.5) * 0.04,
+      speedY: 0.015 + Math.random() * 0.03,
+      phase: Math.random() * Math.PI * 2
+    }));
+
+    const stars = Array.from({ length: 48 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.64,
+      twinkle: Math.random() * Math.PI * 2
+    }));
+
+    function resize() {
+      const aspect = window.innerWidth / window.innerHeight;
+      H = 180;
+      W = Math.max(180, Math.round(H * aspect));
+      canvas.width = W;
+      canvas.height = H;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const lerpColor = (c1, c2, t) => [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)];
+    const hash = (x, y) => {
+      const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+      return n - Math.floor(n);
+    };
+
+    function getActiveEnv() {
+      const now = new Date();
+      const h = now.getHours();
+      const m = now.getMinutes();
+      const s = now.getSeconds();
+      const month = now.getMonth();
+
+      document.getElementById('clock-display').textContent =
+        `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+
+      let tKey = timeOverride;
+      if (tKey === 'auto') {
+        const tf = h + m / 60;
+        if (tf >= 6 && tf < 16) tKey = 'pagi';
+        else if (tf >= 16 && tf < 18.5) tKey = 'sore';
+        else tKey = 'malam';
+      }
+
+      let sKey = seasonOverride;
+      if (sKey === 'auto') {
+        if (month >= 2 && month <= 4) sKey = 'semi';
+        else if (month >= 5 && month <= 7) sKey = 'panas';
+        else if (month >= 8 && month <= 10) sKey = 'gugur';
+        else sKey = 'salju';
+      }
+
+      const time = TIME_PALETTES[tKey];
+      const season = SEASON_PALETTES[sKey];
+      document.getElementById('status-label').textContent = `${time.label} · ${season.label}`;
+      return { time, season, sKey };
+    }
+
+    let imgData = null;
+
+    function renderScene(timeSec, deltaTimeMs) {
+      const dt = Math.min(0.05, deltaTimeMs * 0.001);
+      const t = timeSec;
+      const { time, season, sKey } = getActiveEnv();
+      const darkMult = time.ambientDarkness;
+
+      if (!imgData || imgData.width !== W || imgData.height !== H) {
+        imgData = ctx.createImageData(W, H);
+      }
+      const data = imgData.data;
+
+      const horizonY = Math.floor(H * 0.68);
+      const shoreY = Math.floor(H * 0.85);
+      const treeX = Math.floor(W * 0.80);
+      const branchY = Math.floor(H * 0.24);
+      const swingCenterX = Math.floor(W * 0.56);
+
+      const swingAngle = Math.sin(t * 1.4) * 0.085 + Math.sin(t * 0.6) * 0.025;
+      const ropeLen = H * 0.43;
+      const seatX = swingCenterX + Math.sin(swingAngle) * ropeLen;
+      const seatY = branchY + Math.cos(swingAngle) * ropeLen;
+
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let col;
+          const nx = x / W;
+          const ny = y / H;
+
+          if (y < horizonY) {
+            const skyT = y / horizonY;
+            col = lerpColor(time.skyTop, time.skyBot, Math.pow(skyT, 1.2));
+            const dx = (nx - 0.34) * (W / H);
+            const dy = ny - 0.34;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const glow = Math.max(0, 1 - dist * 2.1);
+            col = lerpColor(col, time.sunColor, Math.pow(glow, 2.2) * 0.85);
+
+            const beam = Math.sin((nx * 6 + ny * 3) - t * 0.25) * 0.5 + 0.5;
+            if (dist < 0.55) {
+              col = lerpColor(col, time.sunColor, beam * (0.55 - dist) * 0.2);
+            }
+          } else if (y < shoreY) {
+            const waterT = (y - horizonY) / (shoreY - horizonY);
+            const ripple = Math.sin(y * 0.95 - t * 3.2 + Math.sin(x * 0.16 + t) * 2.0);
+            col = lerpColor(time.waterTop, time.waterBot, waterT);
+
+            const reflectDist = Math.abs(nx - 0.34 + ripple * 0.015);
+            if (reflectDist < 0.14) {
+              const shimmer = (1 - reflectDist / 0.14) * (ripple > 0.2 ? 0.65 : 0.2);
+              col = lerpColor(col, time.sunColor, shimmer);
+            }
+          } else {
+            const grassT = (y - shoreY) / (H - shoreY);
+            const blade = hash(x, Math.floor(y * 0.7));
+            const baseGrass = lerpColor(season.grassDark, season.grassLight, blade * 0.7 + grassT * 0.3);
+            col = [baseGrass[0] * darkMult, baseGrass[1] * darkMult, baseGrass[2] * darkMult];
+          }
+
+          const bayerVal = (BAYER[y & 3][x & 3] / 16 - 0.5) * 24;
+          const idx = (y * W + x) * 4;
+          data[idx]     = Math.min(255, Math.max(0, col[0] + bayerVal));
+          data[idx + 1] = Math.min(255, Math.max(0, col[1] + bayerVal));
+          data[idx + 2] = Math.min(255, Math.max(0, col[2] + bayerVal));
+          data[idx + 3] = 255;
+        }
+      }
+
+      function setPixel(px, py, c, alpha = 1) {
+        const ix = Math.round(px);
+        const iy = Math.round(py);
+        if (ix < 0 || ix >= W || iy < 0 || iy >= H) return;
+        const idx = (iy * W + ix) * 4;
+        const bayerVal = (BAYER[iy & 3][ix & 3] / 16 - 0.5) * 16;
+        data[idx]     = Math.min(255, Math.max(0, lerp(data[idx], c[0] + bayerVal, alpha)));
+        data[idx + 1] = Math.min(255, Math.max(0, lerp(data[idx + 1], c[1] + bayerVal, alpha)));
+        data[idx + 2] = Math.min(255, Math.max(0, lerp(data[idx + 2], c[2] + bayerVal, alpha)));
+      }
+
+      if (time.starAlpha > 0) {
+        for (const st of stars) {
+          const blink = (Math.sin(t * 2.5 + st.twinkle) * 0.5 + 0.5) * time.starAlpha;
+          if (blink > 0.25) setPixel(st.x * W, st.y * H, [255, 255, 255], blink);
+        }
+      }
+
+      for (const d of dolphins) {
+        if (!d.active) continue;
+        const cx = d.nx * W;
+        const cy = d.ny * H;
+        const cosA = Math.cos(d.angle);
+        const sinA = Math.sin(d.angle);
+        const sc = d.scale;
+
+        for (let s = -11; s <= 11; s += 0.6) {
+          const arch = -Math.pow(s / 11, 2) * 3.2 + 1.5;
+          const bodyRadius = Math.max(0.7, (1 - Math.pow(s / 11.5, 2)) * 3.1) * sc;
+          for (let r = -bodyRadius; r <= bodyRadius; r += 0.7) {
+            const lx = s * sc;
+            const ly = (arch + r) * sc;
+            const wx = cx + (lx * cosA - ly * sinA);
+            const wy = cy + (lx * sinA + ly * cosA);
+            if (wy > horizonY + 11) continue;
+
+            const isBelly = r > bodyRadius * 0.25;
+            const baseCol = isBelly ? [195, 224, 242] : [64, 118, 168];
+            setPixel(wx, wy, [
+              lerp(baseCol[0], time.sunColor[0], 0.22) * Math.max(0.55, darkMult),
+              lerp(baseCol[1], time.sunColor[1], 0.22) * Math.max(0.55, darkMult),
+              lerp(baseCol[2], time.sunColor[2], 0.22) * Math.max(0.65, darkMult)
+            ]);
+          }
+        }
+        for (let f = 0; f < 4; f += 0.7) {
+          const lx = (-1 - f * 0.6) * sc;
+          const ly = (-2.2 - f * 0.8) * sc;
+          const wx = cx + (lx * cosA - ly * sinA);
+          const wy = cy + (lx * sinA + ly * cosA);
+          if (wy <= horizonY + 11) setPixel(wx, wy, [54, 102, 148]);
+        }
+        for (let fl = -3; fl <= 3; fl += 0.8) {
+          const lx = (-11.5) * sc;
+          const ly = (-1.5 + fl) * sc;
+          const wx = cx + (lx * cosA - ly * sinA);
+          const wy = cy + (lx * sinA + ly * cosA);
+          if (wy <= horizonY + 11) setPixel(wx, wy, [54, 102, 148]);
+        }
+      }
+
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i];
+        rp.radius += dt * 16;
+        rp.alpha -= dt * 0.65;
+        if (rp.alpha <= 0) { ripples.splice(i, 1); continue; }
+        for (let a = 0; a < Math.PI * 2; a += 0.25) {
+          setPixel(rp.nx * W + Math.cos(a) * rp.radius, rp.ny * H + Math.sin(a) * (rp.radius * 0.35), time.sunColor, rp.alpha * 0.7);
+        }
+      }
+      for (let i = splashes.length - 1; i >= 0; i--) {
+        const sp = splashes[i];
+        sp.nx += sp.vx * dt;
+        sp.ny += sp.vy * dt;
+        sp.vy += 0.36 * dt;
+        sp.life -= dt * 1.4;
+        if (sp.life <= 0) { splashes.splice(i, 1); continue; }
+        setPixel(sp.nx * W, sp.ny * H, [235, 248, 255], sp.life);
+      }
+
+      const trunkCol = [season.trunk[0] * darkMult, season.trunk[1] * darkMult, season.trunk[2] * darkMult];
+      for (let y = Math.floor(H * 0.08); y < Math.floor(H * 0.92); y++) {
+        const progress = (y - H * 0.08) / (H * 0.84);
+        const trunkWidth = 6 + Math.pow(progress, 1.8) * 14 + Math.sin(y * 0.12) * 1.5;
+        const curveX = treeX + Math.sin(progress * 3.2) * 5;
+        for (let dx = -trunkWidth; dx <= trunkWidth; dx++) {
+          const shade = dx < 0 ? 1.15 : 0.75;
+          setPixel(curveX + dx, y, [trunkCol[0] * shade, trunkCol[1] * shade, trunkCol[2] * shade]);
+        }
+      }
+      for (let x = Math.floor(W * 0.38); x <= treeX; x++) {
+        const bp = (x - W * 0.38) / (treeX - W * 0.38);
+        const by = branchY + Math.sin(bp * 4) * 2.5 - bp * 4;
+        const thick = 2 + bp * 5;
+        for (let dy = -thick; dy <= thick; dy++) setPixel(x, by + dy, trunkCol);
+      }
+
+      const seatHalfW = 9;
+      for (const side of [-1, 1]) {
+        const topX = swingCenterX + side * (seatHalfW - 1);
+        const botX = seatX + side * seatHalfW;
+        const steps = Math.ceil(ropeLen);
+        for (let i = 0; i <= steps; i++) {
+          const st = i / steps;
+          setPixel(lerp(topX, botX, st), lerp(branchY, seatY, st), [215, 195, 165], 0.9);
+        }
+      }
+      for (let dx = -seatHalfW - 1; dx <= seatHalfW + 1; dx++) {
+        setPixel(seatX + dx, seatY, [150 * darkMult, 96 * darkMult, 54 * darkMult]);
+        setPixel(seatX + dx, seatY + 1, [96 * darkMult, 58 * darkMult, 32 * darkMult]);
+      }
+
+      const wind = Math.sin(t * 1.8) * 2.2;
+      for (let y = 0; y < Math.floor(H * 0.56); y++) {
+        for (let x = 0; x < W; x++) {
+          const nx = x / W;
+          const ny = y / H;
+          const canopyMask =
+            (1 - ny * 1.98) +
+            (nx - 0.38) * 0.55 +
+            Math.sin(nx * 14 + t * 0.8) * 0.08 +
+            Math.cos(ny * 18) * 0.08;
+          const vineWave = Math.sin(x * 0.45) * 0.13 + Math.cos(x * 0.22) * 0.1;
+          const isVine = ny < (0.26 + vineWave) && (nx < 0.35 || nx > 0.66);
+
+          if (canopyMask > 0.22 || isVine) {
+            const swayX = x + wind * (ny * 1.6);
+            const hVal = hash(Math.floor(swayX * 0.8), Math.floor(y * 0.8));
+            const density = (sKey === 'gugur' || sKey === 'salju') ? 0.32 : 0.24;
+            if (hVal > density) {
+              let leafCol = season.leafDark;
+              if (hVal > 0.72) leafCol = season.leafLight;
+              else if (hVal > 0.46) leafCol = season.leafMid;
+              setPixel(swayX, y, [leafCol[0] * darkMult, leafCol[1] * darkMult, leafCol[2] * darkMult], 0.95);
+            }
+          }
+        }
+      }
+
+      for (const p of particles) {
+        const speedMult = season.particleMode === 'snow' ? 0.7 : 1.0;
+        p.x += (p.speedX + Math.sin(t + p.phase) * 0.018) * dt * speedMult;
+        p.y += p.speedY * dt * speedMult;
+        if (p.y > 0.88) { p.y = 0.08; p.x = Math.random(); }
+        if (p.x < 0) p.x += 1;
+        if (p.x > 1) p.x -= 1;
+
+        const px = p.x * W;
+        const py = p.y * H;
+        const pulse = season.particleMode === 'firefly'
+          ? (Math.sin(t * 3.5 + p.phase) * 0.45 + 0.55)
+          : 0.85;
+        setPixel(px, py, season.particle, pulse);
+        if (season.particleMode === 'leaf' || season.particleMode === 'petal') {
+          setPixel(px + 1, py + 1, season.particle, pulse * 0.65);
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = 0.2;
+      ctx.filter = 'blur(6px)';
+      ctx.drawImage(canvas, 0, 0);
+      ctx.restore();
+    }
+
+    gsap.ticker.add((time, deltaTime) => renderScene(time, deltaTime));
+    document.addEventListener('visibilitychange', () => {
+      document.hidden ? gsap.ticker.sleep() : gsap.ticker.wake();
+    });
+  </script>
+</body>
+</html>
