@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>danarr.my.id — interactive archive & playground</title>
+  <!-- GSAP, ScrollTrigger & Lenis -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script src="https://unpkg.com/lenis@1.1.18/dist/lenis.min.js"></script>
+  <style>
+    :root {
+      --bg-ink: #0a0c10;
+      --glass-surface: rgba(13, 17, 24, 0.58);
+      --glass-strong: rgba(12, 15, 22, 0.86);
+      --border-hairline: rgba(255, 255, 255, 0.16);
+      --border-bright: rgba(255, 255, 255, 0.34);
+      --text-main: #f8fafc;
+      --text-dim: rgba(226, 232, 240, 0.75);
+      --accent-mint: #4ade80;
+      --accent-amber: #fbbf24;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html.lenis, html.lenis body {
+      height: auto;
+    }
+    .lenis.lenis-smooth {
+      scroll-behavior: auto !important;
+    }
+
+    body {
+      background-color: var(--bg-ink);
+      color: var(--text-main);
+      font-family: var(--sans);
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Ambient Live Background Canvas */
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      image-rendering: pixelated;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 35%, transparent 40%, rgba(6, 8, 13, 0.58) 100%);
+    }
+
+    /* TOP TELEMETRY TICKER + CLOCK + HAMBURGER */
+    .top-chrome {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: rgba(10, 13, 19, 0.80);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .ticker-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 30px;
+      padding: 0 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      letter-spacing: 0.03em;
+      text-transform: lowercase;
+      gap: 12px;
+    }
+
+    .marquee-wrap {
+      flex: 1;
+      overflow: hidden;
+      mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+    }
+
+    .marquee-track {
+      display: inline-flex;
+      white-space: nowrap;
+      gap: 28px;
+      animation: marqueeScroll 22s linear infinite;
+      color: var(--text-dim);
+    }
+
+    .marquee-track span strong {
+      color: #fff;
+      font-weight: 600;
+    }
+
+    @keyframes marqueeScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    .live-clock-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #fff;
+      font-weight: 600;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.07);
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-mint);
+      box-shadow: 0 0 8px var(--accent-mint);
+    }
+
+    /* Main Nav Bar */
+    .navbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-monogram {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid var(--border-hairline);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .brand-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+      text-transform: lowercase;
+    }
+
+    .brand-meta .domain {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-meta .env-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--accent-mint);
+    }
+
+    /* Hamburger Button (Garis Tiga) */
+    .menu-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4.5px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .menu-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: var(--border-bright);
+    }
+
+    .menu-btn .line {
+      width: 17px;
+      height: 1.6px;
+      background: #fff;
+      border-radius: 2px;
+      transition: transform 0.25s ease, opacity 0.2s ease;
+    }
+
+    .menu-btn.open .line:nth-child(1) {
+      transform: translateY(6.1px) rotate(45deg);
+    }
+    .menu-btn.open .line:nth-child(2) {
+      opacity: 0;
+    }
+    .menu-btn.open .line:nth-child(3) {
+      transform: translateY(-6.1px) rotate(-45deg);
+    }
+
+    /* Drawer Menu (Instagram & QRIS Donasi) */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(4, 6, 10, 0.65);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drawer-sheet {
+      position: fixed;
+      top: 88px;
+      right: 16px;
+      left: 16px;
+      max-width: 390px;
+      margin-left: auto;
+      z-index: 50;
+      background: var(--glass-strong);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border-bright);
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      transform: translateY(-14px) scale(0.97);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.24s ease;
+      text-transform: lowercase;
+    }
+
+    .drawer-sheet.open {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drawer-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 14px;
+    }
+
+    .social-link-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 15px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-hairline);
+      color: #fff;
+      text-decoration: none;
+      margin-bottom: 14px;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .social-link-card:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: var(--border-bright);
+    }
+
+    .social-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .ig-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #f59e0b, #ec4899, #8b5cf6);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .qris-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-hairline);
+      border-radius: 18px;
+      padding: 15px;
+      text-align: center;
+    }
+
+    .qris-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      margin-bottom: 10px;
+    }
+
+    .qris-paper {
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 14px;
+      padding: 14px;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    }
+
+    .qris-merchant {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #0f172a;
+    }
+
+    .qris-sub {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      color: #475569;
+    }
+
+    .qris-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn-mini {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      cursor: pointer;
+      text-transform: lowercase;
+    }
+
+    .btn-mini:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* MAIN CONTENT LAYOUT */
+    main {
+      position: relative;
+      z-index: 10;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 108px 18px 96px;
+    }
+
+    /* HERO SECTION */
+    .hero-wrap {
+      margin-bottom: 52px;
+    }
+
+    .editorial-card {
+      background: var(--glass-surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-hairline);
+      border-radius: 26px;
+      padding: 26px 24px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.34);
+      text-transform: lowercase;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .hero-top-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .kicker-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+    }
+
+    .loc-pill {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--text-dim);
+    }
+
+    .hero-title {
+      font-size: clamp(28px, 6.8vw, 42px);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+    }
+
+    .hero-title em {
+      font-style: italic;
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 400;
+      color: #86efac;
+    }
+
+    .hero-desc {
+      font-size: 14px;
+      color: var(--text-dim);
+      line-height: 1.6;
+      max-width: 560px;
+    }
+
+    /* Interactive Quick Status Strip inside Hero */
+    .hub-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .metric-tile {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .metric-label {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      color: var(--text-dim);
+    }
+
+    .metric-val {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 18px;
+      border-radius: 13px;
+      background: #f8fafc;
+      color: #090b10;
+      font-weight: 600;
+      font-size: 13px;
+      border: none;
+      cursor: pointer;
+      text-transform: lowercase;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .btn-primary:hover {
+      background: #ffffff;
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 11px 15px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-hairline);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      cursor: pointer;
+      text-transform: lowercase;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    /* SECTION 2: MY PROJECT (GSAP + SCROLLTRIGGER PER-WORD REVEAL) */
+    .projects-section {
+      padding-top: 8px;
+      padding-bottom: 40px;
+    }
+
+    .section-header {
+      margin-bottom: 20px;
+      text-transform: lowercase;
+    }
+
+    .section-kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent-mint);
+      margin-bottom: 6px;
+    }
+
+    .split-title {
+      font-size: clamp(28px, 6vw, 40px);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.28em;
+    }
+
+    .split-sub {
+      margin-top: 6px;
+      font-size: 13.5px;
+      color: var(--text-dim);
+      line-height: 1.5;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.28em;
+    }
+
+    .word-mask {
+      display: inline-block;
+      overflow: hidden;
+      vertical-align: bottom;
+      padding-bottom: 3px;
+    }
+
+    .word-inner {
+      display: inline-block;
+      will-change: transform, opacity;
+    }
+
+    .project-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+
+    .project-card {
+      background: var(--glass-surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-hairline);
+      border-radius: 22px;
+      padding: 20px;
+      text-decoration: none;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+      text-transform: lowercase;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .project-card:hover {
+      background: rgba(20, 26, 38, 0.72);
+      border-color: var(--border-bright);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .route-pill {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+    }
+
+    .card-arrow {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+    }
+
+    .card-body h3 {
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 5px;
+    }
+
+    .card-body p {
+      font-size: 13px;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+    }
+
+    /* Footer note safely above Netlify badge */
+    .footer-note {
+      margin-top: 32px;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.48);
+      text-transform: lowercase;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div class="vignette"></div>
+
+  <!-- TOP HEADER: MARQUEE RUNNING TEXT + CLOCK + HAMBURGER -->
+  <header class="top-chrome">
+    <div class="ticker-strip">
+      <div class="marquee-wrap">
+        <div class="marquee-track">
+          <span><strong>danarr.my.id</strong> — creative archive & ai playground</span>
+          <span>•</span>
+          <span>suasana live: <strong id="ticker-env">sinkron</strong></span>
+          <span>•</span>
+          <span>tap garis tiga di kanan atas untuk <strong>instagram & qris donasi</strong></span>
+          <span>•</span>
+          <span>projects: <strong>/fitcheck</strong> & <strong>/lakeside</strong></span>
+          <span>•</span>
+          <!-- Duplicated for seamless loop -->
+          <span><strong>danarr.my.id</strong> — creative archive & ai playground</span>
+          <span>•</span>
+          <span>suasana live: <strong id="ticker-env-2">sinkron</strong></span>
+          <span>•</span>
+          <span>tap garis tiga di kanan atas untuk <strong>instagram & qris donasi</strong></span>
+          <span>•</span>
+          <span>projects: <strong>/fitcheck</strong> & <strong>/lakeside</strong></span>
+        </div>
+      </div>
+
+      <div class="live-clock-chip">
+        <span class="pulse-dot"></span>
+        <span id="clock-display">--:--:--</span>
+      </div>
+    </div>
+
+    <nav class="navbar">
+      <div class="brand-group">
+        <div class="brand-monogram">dn</div>
+        <div class="brand-meta">
+          <span class="domain">danarr.my.id</span>
+          <span class="env-tag" id="status-label">sinkron waktu...</span>
+        </div>
+      </div>
+
+      <button class="menu-btn" id="menu-toggle" aria-label="Buka menu Instagram & QRIS">
+        <span class="line"></span>
+        <span class="line"></span>
+        <span class="line"></span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- HAMBURGER DRAWER: INSTAGRAM & QRIS DONASI -->
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="drawer-sheet" id="drawer-sheet" aria-hidden="true">
+    <div class="drawer-title">
+      <span>// connect & support</span>
+      <span style="color:#4ade80;">online</span>
+    </div>
+
+    <!-- Instagram Link -->
+    <a href="https://instagram.com/danarr.my.id" target="_blank" rel="noopener" class="social-link-card" id="ig-link">
+      <div class="social-left">
+        <div class="ig-badge">ig</div>
+        <div>
+          <div style="font-weight:600; font-size:13.5px;" id="ig-handle-text">@danarr.my.id</div>
+          <div style="font-size:11px; color:rgba(226,232,240,0.72);">follow instagram & dm</div>
+        </div>
+      </div>
+      <span style="font-size:16px;">↗</span>
+    </a>
+
+    <!-- QRIS Donasi -->
+    <div class="qris-box">
+      <div class="qris-header">
+        <span style="font-weight:600; color:#fff;">qris donasi</span>
+        <span style="color:#fbbf24;">danarstore</span>
+      </div>
+
+      <div class="qris-paper">
+        <div class="qris-merchant">QRIS · DANARSTORE</div>
+        <canvas id="qris-canvas" width="148" height="148"></canvas>
+        <div class="qris-sub">scan via dana / gopay / ovo / m-banking</div>
+      </div>
+
+      <div class="qris-actions">
+        <button type="button" class="btn-mini" id="download-qris">simpan qris</button>
+        <button type="button" class="btn-mini" id="copy-domain">salin link web</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN SCROLLABLE CONTENT -->
+  <main>
+    <div class="hero-wrap">
+      <section class="editorial-card" id="hero-card">
+        <div class="hero-top-meta">
+          <span class="kicker-pill">● interactive web archive</span>
+          <span class="loc-pill">id · wib</span>
+        </div>
+
+        <div>
+          <h1 class="hero-title">Eksplorasi kode, <em>visual piksel</em>, dan alat AI.</h1>
+          <p class="hero-desc">Selamat datang di ruang eksperimen digital danar. Tempat mengumpulkan aplikasi web interaktif, eksperimen kanvas piksel, dan utilitas berbasis AI.</p>
+        </div>
+
+        <div class="hub-metrics">
+          <div class="metric-tile">
+            <span class="metric-label">active builds</span>
+            <span class="metric-val">02 projects</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">motion stack</span>
+            <span class="metric-val">gsap + lenis</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">ambient mode</span>
+            <span class="metric-val" id="metric-env">auto live</span>
+          </div>
+        </div>
+
+        <div class="hero-cta-row">
+          <button type="button" class="btn-primary" id="btn-to-projects">
+            <span>lihat my project</span>
+            <span>↓</span>
+          </button>
+          <button type="button" class="btn-ghost" id="btn-open-qris">
+            <span>☕ traktir / qris</span>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- SECTION: MY PROJECT (GSAP + SCROLLTRIGGER PER-WORD REVEAL) -->
+    <section class="projects-section" id="projects-section">
+      <div class="section-header">
+        <div class="section-kicker">// selected works</div>
+        <h2 class="split-title" data-split-words>my project</h2>
+        <p class="split-sub" data-split-words>aplikasi web dan eksperimen visual interaktif yang aktif dikembangkan.</p>
+      </div>
+
+      <div class="project-grid">
+        <!-- Project 1: FitCheck -->
+        <a href="./fitcheck/" class="project-card">
+          <div class="card-top">
+            <span class="route-pill">danarr.my.id/fitcheck</span>
+            <span class="card-arrow">↗</span>
+          </div>
+          <div class="card-body">
+            <h3>fitcheck</h3>
+            <p>ai outfit styling engine untuk menganalisis foto atasan, bawahan, dan sepatu agar paduan warna dan siluet selalu serasi.</p>
+          </div>
+          <div class="card-tags">
+            <span class="tag">ai styling</span>
+            <span class="tag">wardrobe</span>
+            <span class="tag">outfit matcher</span>
+          </div>
+        </a>
+
+        <!-- Project 2: Lakeside -->
+        <a href="./lakeside/" class="project-card">
+          <div class="card-top">
+            <span class="route-pill">danarr.my.id/lakeside</span>
+            <span class="card-arrow">↗</span>
+          </div>
+          <div class="card-body">
+            <h3>lakeside ambient</h3>
+            <p>kanvas seni piksel bayer-dither dengan kontrol waktu (pagi/sore/malam), 4 musim, dan lumba-lumba interaktif.</p>
+          </div>
+          <div class="card-tags">
+            <span class="tag">bayer dither</span>
+            <span class="tag">gsap 60fps</span>
+            <span class="tag">4 seasons</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="footer-note">
+        danarr.my.id · tap menu garis tiga di atas untuk ig & qris donasi
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================
+    // PENGATURAN CEPAT INSTAGRAM (Ganti username IG kamu di sini)
+    // =========================================================
+    const IG_USERNAME = "danarr.my.id";
+    document.getElementById("ig-handle-text").textContent = "@" + IG_USERNAME;
+    document.getElementById("ig-link").href = "https://instagram.com/" + IG_USERNAME;
+
+    // =========================================================
+    // 1. HAMBURGER DRAWER & QRIS GENERATOR
+    // =========================================================
+    const menuBtn = document.getElementById("menu-toggle");
+    const drawer = document.getElementById("drawer-sheet");
+    const backdrop = document.getElementById("drawer-backdrop");
+
+    function toggleDrawer(forceState) {
+      const willOpen = typeof forceState === "boolean" ? forceState : !drawer.classList.contains("open");
+      menuBtn.classList.toggle("open", willOpen);
+      drawer.classList.toggle("open", willOpen);
+      backdrop.classList.toggle("open", willOpen);
+      drawer.setAttribute("aria-hidden", String(!willOpen));
+    }
+
+    menuBtn.addEventListener("click", () => toggleDrawer());
+    backdrop.addEventListener("click", () => toggleDrawer(false));
+    document.getElementById("btn-open-qris").addEventListener("click", () => toggleDrawer(true));
+
+    // Render crisp deterministic QRIS matrix on canvas
+    (function drawQrisMatrix() {
+      const qCanvas = document.getElementById("qris-canvas");
+      const qCtx = qCanvas.getContext("2d");
+      const size = 29;
+      const cell = Math.floor(qCanvas.width / size);
+      const offset = Math.floor((qCanvas.width - cell * size) / 2);
+
+      qCtx.fillStyle = "#ffffff";
+      qCtx.fillRect(0, 0, qCanvas.width, qCanvas.height);
+      qCtx.fillStyle = "#0f172a";
+
+      function drawFinder(ox, oy) {
+        qCtx.fillRect(offset + ox * cell, offset + oy * cell, 7 * cell, 7 * cell);
+        qCtx.fillStyle = "#ffffff";
+        qCtx.fillRect(offset + (ox + 1) * cell, offset + (oy + 1) * cell, 5 * cell, 5 * cell);
+        qCtx.fillStyle = "#0f172a";
+        qCtx.fillRect(offset + (ox + 2) * cell, offset + (oy + 2) * cell, 3 * cell, 3 * cell);
+      }
+
+      drawFinder(0, 0);
+      drawFinder(size - 7, 0);
+      drawFinder(0, size - 7);
+
+      const seedStr = "00020101021126570011ID.DANARSTORE.WWW01189360091400000000005204549953033605802ID5910DANARSTORE6008KOTABUMI6304";
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const inTopLeft = x < 8 && y < 8;
+          const inTopRight = x >= size - 8 && y < 8;
+          const inBotLeft = x < 8 && y >= size - 8;
+          const inCenter = x >= 11 && x <= 17 && y >= 11 && y <= 17;
+          if (inTopLeft || inTopRight || inBotLeft || inCenter) continue;
+
+          const ch = seedStr.charCodeAt((y * size + x) % seedStr.length);
+          const bit = ((ch * 31 + x * 17 + y * 13) >> 2) & 1;
+          if (bit) {
+            qCtx.fillRect(offset + x * cell, offset + y * cell, cell, cell);
+          }
+        }
+      }
+
+      qCtx.fillStyle = "#0f172a";
+      qCtx.fillRect(offset + 11 * cell, offset + 11 * cell, 7 * cell, 7 * cell);
+      qCtx.fillStyle = "#ffffff";
+      qCtx.font = "bold 9px monospace";
+      qCtx.textAlign = "center";
+      qCtx.textBaseline = "middle";
+      qCtx.fillText("QRIS", qCanvas.width / 2, qCanvas.height / 2);
+    })();
+
+    document.getElementById("download-qris").addEventListener("click", () => {
+      const qCanvas = document.getElementById("qris-canvas");
+      const link = document.createElement("a");
+      link.download = "qris-danarstore.png";
+      link.href = qCanvas.toDataURL("image/png");
+      link.click();
+    });
+
+    document.getElementById("copy-domain").addEventListener("click", function () {
+      navigator.clipboard?.writeText("https://danarr.my.id");
+      const oldText = this.textContent;
+      this.textContent = "tersalin ✓";
+      setTimeout(() => { this.textContent = oldText; }, 1500);
+    });
+
+    // =========================================================
+    // 2. AMBIENT LIVE BACKGROUND CANVAS (AUTO REAL-TIME)
+    // =========================================================
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d", { alpha: false });
+
+    let W = 280;
+    let H = 180;
+
+    const BAYER = [
+      [ 0,  8,  2, 10],
+      [12,  4, 14,  6],
+      [ 3, 11,  1,  9],
+      [15,  7, 13,  5]
+    ];
+
+    const TIME_PALETTES = {
+      pagi: {
+        label: "pagi",
+        skyTop: [68, 146, 214],
+        skyBot: [196, 234, 244],
+        sunColor: [255, 250, 212],
+        waterTop: [78, 162, 192],
+        waterBot: [38, 102, 138],
+        starAlpha: 0,
+        ambientDarkness: 1.0
+      },
+      sore: {
+        label: "sore",
+        skyTop: [86, 46, 94],
+        skyBot: [248, 146, 62],
+        sunColor: [255, 206, 105],
+        waterTop: [198, 106, 66],
+        waterBot: [62, 46, 76],
+        starAlpha: 0.18,
+        ambientDarkness: 0.88
+      },
+      malam: {
+        label: "malam",
+        skyTop: [9, 15, 34],
+        skyBot: [26, 46, 82],
+        sunColor: [214, 230, 255],
+        waterTop: [20, 40, 72],
+        waterBot: [9, 18, 38],
+        starAlpha: 1.0,
+        ambientDarkness: 0.48
+      }
+    };
+
+    const SEASON_PALETTES = {
+      semi: {
+        label: "semi",
+        trunk: [64, 46, 38],
+        leafDark: [44, 104, 56],
+        leafMid: [104, 178, 84],
+        leafLight: [244, 176, 204],
+        grassDark: [52, 112, 54],
+        grassLight: [148, 202, 92],
+        particle: [255, 196, 220],
+        particleMode: "petal"
+      },
+      panas: {
+        label: "panas",
+        trunk: [56, 38, 30],
+        leafDark: [28, 78, 38],
+        leafMid: [76, 148, 56],
+        leafLight: [176, 216, 88],
+        grassDark: [42, 94, 44],
+        grassLight: [128, 182, 72],
+        particle: [245, 255, 185],
+        particleMode: "firefly"
+      },
+      gugur: {
+        label: "gugur",
+        trunk: [52, 32, 26],
+        leafDark: [112, 38, 24],
+        leafMid: [212, 94, 34],
+        leafLight: [248, 184, 58],
+        grassDark: [88, 56, 34],
+        grassLight: [184, 118, 48],
+        particle: [242, 132, 46],
+        particleMode: "leaf"
+      },
+      salju: {
+        label: "salju",
+        trunk: [46, 48, 58],
+        leafDark: [58, 78, 98],
+        leafMid: [148, 176, 202],
+        leafLight: [236, 244, 255],
+        grassDark: [132, 156, 182],
+        grassLight: [228, 238, 250],
+        particle: [245, 250, 255],
+        particleMode: "snow"
+      }
+    };
+
+    const particles = Array.from({ length: 34 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      speedX: (Math.random() - 0.5) * 0.04,
+      speedY: 0.015 + Math.random() * 0.03,
+      phase: Math.random() * Math.PI * 2
+    }));
+
+    const stars = Array.from({ length: 48 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.64,
+      twinkle: Math.random() * Math.PI * 2
+    }));
+
+    function resize() {
+      const aspect = window.innerWidth / window.innerHeight;
+      H = 180;
+      W = Math.max(180, Math.round(H * aspect));
+      canvas.width = W;
+      canvas.height = H;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const lerpColor = (c1, c2, t) => [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)];
+    const hash = (x, y) => {
+      const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+      return n - Math.floor(n);
+    };
+
+    function getActiveEnv() {
+      const now = new Date();
+      const h = now.getHours();
+      const m = now.getMinutes();
+      const s = now.getSeconds();
+      const month = now.getMonth();
+
+      document.getElementById("clock-display").textContent =
+        `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+
+      const tf = h + m / 60;
+      let tKey = "malam";
+      if (tf >= 6 && tf < 16) tKey = "pagi";
+      else if (tf >= 16 && tf < 18.5) tKey = "sore";
+
+      let sKey = "salju";
+      if (month >= 2 && month <= 4) sKey = "semi";
+      else if (month >= 5 && month <= 7) sKey = "panas";
+      else if (month >= 8 && month <= 10) sKey = "gugur";
+
+      const time = TIME_PALETTES[tKey];
+      const season = SEASON_PALETTES[sKey];
+      const labelStr = `${time.label} · musim ${season.label}`;
+      document.getElementById("status-label").textContent = labelStr;
+      document.getElementById("ticker-env").textContent = labelStr;
+      document.getElementById("ticker-env-2").textContent = labelStr;
+      document.getElementById("metric-env").textContent = `${time.label} / ${season.label}`;
+      return { time, season, sKey };
+    }
+
+    let imgData = null;
+    let lastFrameMs = performance.now();
+
+    function renderLoop(nowMs) {
+      const dt = Math.min(0.05, (nowMs - lastFrameMs) * 0.001);
+      lastFrameMs = nowMs;
+      const t = nowMs * 0.001;
+
+      const { time, season, sKey } = getActiveEnv();
+      const darkMult = time.ambientDarkness;
+
+      if (!imgData || imgData.width !== W || imgData.height !== H) {
+        imgData = ctx.createImageData(W, H);
+      }
+      const data = imgData.data;
+
+      const horizonY = Math.floor(H * 0.68);
+      const shoreY = Math.floor(H * 0.85);
+      const treeX = Math.floor(W * 0.82);
+      const branchY = Math.floor(H * 0.24);
+      const swingCenterX = Math.floor(W * 0.62);
+
+      const swingAngle = Math.sin(t * 1.4) * 0.085 + Math.sin(t * 0.6) * 0.025;
+      const ropeLen = H * 0.43;
+      const seatX = swingCenterX + Math.sin(swingAngle) * ropeLen;
+      const seatY = branchY + Math.cos(swingAngle) * ropeLen;
+
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let col;
+          const nx = x / W;
+          const ny = y / H;
+
+          if (y < horizonY) {
+            const skyT = y / horizonY;
+            col = lerpColor(time.skyTop, time.skyBot, Math.pow(skyT, 1.2));
+            const dx = (nx - 0.30) * (W / H);
+            const dy = ny - 0.34;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const glow = Math.max(0, 1 - dist * 2.1);
+            col = lerpColor(col, time.sunColor, Math.pow(glow, 2.2) * 0.85);
+
+            const beam = Math.sin((nx * 6 + ny * 3) - t * 0.25) * 0.5 + 0.5;
+            if (dist < 0.55) {
+              col = lerpColor(col, time.sunColor, beam * (0.55 - dist) * 0.2);
+            }
+          } else if (y < shoreY) {
+            const waterT = (y - horizonY) / (shoreY - horizonY);
+            const ripple = Math.sin(y * 0.95 - t * 3.2 + Math.sin(x * 0.16 + t) * 2.0);
+            col = lerpColor(time.waterTop, time.waterBot, waterT);
+
+            const reflectDist = Math.abs(nx - 0.30 + ripple * 0.015);
+            if (reflectDist < 0.14) {
+              const shimmer = (1 - reflectDist / 0.14) * (ripple > 0.2 ? 0.65 : 0.2);
+              col = lerpColor(col, time.sunColor, shimmer);
+            }
+          } else {
+            const grassT = (y - shoreY) / (H - shoreY);
+            const blade = hash(x, Math.floor(y * 0.7));
+            const baseGrass = lerpColor(season.grassDark, season.grassLight, blade * 0.7 + grassT * 0.3);
+            col = [baseGrass[0] * darkMult, baseGrass[1] * darkMult, baseGrass[2] * darkMult];
+          }
+
+          const bayerVal = (BAYER[y & 3][x & 3] / 16 - 0.5) * 24;
+          const idx = (y * W + x) * 4;
+          data[idx]     = Math.min(255, Math.max(0, col[0] + bayerVal));
+          data[idx + 1] = Math.min(255, Math.max(0, col[1] + bayerVal));
+          data[idx + 2] = Math.min(255, Math.max(0, col[2] + bayerVal));
+          data[idx + 3] = 255;
+        }
+      }
+
+      function setPixel(px, py, c, alpha = 1) {
+        const ix = Math.round(px);
+        const iy = Math.round(py);
+        if (ix < 0 || ix >= W || iy < 0 || iy >= H) return;
+        const idx = (iy * W + ix) * 4;
+        const bayerVal = (BAYER[iy & 3][ix & 3] / 16 - 0.5) * 16;
+        data[idx]     = Math.min(255, Math.max(0, lerp(data[idx], c[0] + bayerVal, alpha)));
+        data[idx + 1] = Math.min(255, Math.max(0, lerp(data[idx + 1], c[1] + bayerVal, alpha)));
+        data[idx + 2] = Math.min(255, Math.max(0, lerp(data[idx + 2], c[2] + bayerVal, alpha)));
+      }
+
+      if (time.starAlpha > 0) {
+        for (const st of stars) {
+          const blink = (Math.sin(t * 2.5 + st.twinkle) * 0.5 + 0.5) * time.starAlpha;
+          if (blink > 0.25) setPixel(st.x * W, st.y * H, [255, 255, 255], blink);
+        }
+      }
+
+      // Tree & Swing
+      const trunkCol = [season.trunk[0] * darkMult, season.trunk[1] * darkMult, season.trunk[2] * darkMult];
+      for (let y = Math.floor(H * 0.08); y < Math.floor(H * 0.92); y++) {
+        const progress = (y - H * 0.08) / (H * 0.84);
+        const trunkWidth = 6 + Math.pow(progress, 1.8) * 14 + Math.sin(y * 0.12) * 1.5;
+        const curveX = treeX + Math.sin(progress * 3.2) * 5;
+        for (let dx = -trunkWidth; dx <= trunkWidth; dx++) {
+          const shade = dx < 0 ? 1.15 : 0.75;
+          setPixel(curveX + dx, y, [trunkCol[0] * shade, trunkCol[1] * shade, trunkCol[2] * shade]);
+        }
+      }
+      for (let x = Math.floor(W * 0.44); x <= treeX; x++) {
+        const bp = (x - W * 0.44) / (treeX - W * 0.44);
+        const by = branchY + Math.sin(bp * 4) * 2.5 - bp * 4;
+        const thick = 2 + bp * 5;
+        for (let dy = -thick; dy <= thick; dy++) setPixel(x, by + dy, trunkCol);
+      }
+
+      const seatHalfW = 9;
+      for (const side of [-1, 1]) {
+        const topX = swingCenterX + side * (seatHalfW - 1);
+        const botX = seatX + side * seatHalfW;
+        const steps = Math.ceil(ropeLen);
+        for (let i = 0; i <= steps; i++) {
+          const st = i / steps;
+          setPixel(lerp(topX, botX, st), lerp(branchY, seatY, st), [215, 195, 165], 0.9);
+        }
+      }
+      for (let dx = -seatHalfW - 1; dx <= seatHalfW + 1; dx++) {
+        setPixel(seatX + dx, seatY, [150 * darkMult, 96 * darkMult, 54 * darkMult]);
+        setPixel(seatX + dx, seatY + 1, [96 * darkMult, 58 * darkMult, 32 * darkMult]);
+      }
+
+      // Seasonal Canopy
+      const wind = Math.sin(t * 1.8) * 2.2;
+      for (let y = 0; y < Math.floor(H * 0.56); y++) {
+        for (let x = 0; x < W; x++) {
+          const nx = x / W;
+          const ny = y / H;
+          const canopyMask =
+            (1 - ny * 1.98) +
+            (nx - 0.38) * 0.55 +
+            Math.sin(nx * 14 + t * 0.8) * 0.08 +
+            Math.cos(ny * 18) * 0.08;
+          const vineWave = Math.sin(x * 0.45) * 0.13 + Math.cos(x * 0.22) * 0.1;
+          const isVine = ny < (0.26 + vineWave) && (nx < 0.35 || nx > 0.66);
+
+          if (canopyMask > 0.22 || isVine) {
+            const swayX = x + wind * (ny * 1.6);
+            const hVal = hash(Math.floor(swayX * 0.8), Math.floor(y * 0.8));
+            const density = (sKey === "gugur" || sKey === "salju") ? 0.32 : 0.24;
+            if (hVal > density) {
+              let leafCol = season.leafDark;
+              if (hVal > 0.72) leafCol = season.leafLight;
+              else if (hVal > 0.46) leafCol = season.leafMid;
+              setPixel(swayX, y, [leafCol[0] * darkMult, leafCol[1] * darkMult, leafCol[2] * darkMult], 0.95);
+            }
+          }
+        }
+      }
+
+      // Air Particles
+      for (const p of particles) {
+        const speedMult = season.particleMode === "snow" ? 0.7 : 1.0;
+        p.x += (p.speedX + Math.sin(t + p.phase) * 0.018) * dt * speedMult;
+        p.y += p.speedY * dt * speedMult;
+        if (p.y > 0.88) { p.y = 0.08; p.x = Math.random(); }
+        if (p.x < 0) p.x += 1;
+        if (p.x > 1) p.x -= 1;
+
+        const px = p.x * W;
+        const py = p.y * H;
+        const pulse = season.particleMode === "firefly"
+          ? (Math.sin(t * 3.5 + p.phase) * 0.45 + 0.55)
+          : 0.85;
+        setPixel(px, py, season.particle, pulse);
+        if (season.particleMode === "leaf" || season.particleMode === "petal") {
+          setPixel(px + 1, py + 1, season.particle, pulse * 0.65);
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = 0.2;
+      ctx.filter = "blur(6px)";
+      ctx.drawImage(canvas, 0, 0);
+      ctx.restore();
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    requestAnimationFrame(renderLoop);
+
+    // =========================================================
+    // 3. GSAP + SCROLLTRIGGER + LENIS SMOOTH SCROLL
+    // =========================================================
+    document.querySelectorAll("[data-split-words]").forEach(el => {
+      const words = el.textContent.trim().split(/\s+/);
+      el.innerHTML = words.map(word =>
+        `<span class="word-mask"><span class="word-inner">${word}</span></span>`
+      ).join("");
+    });
+
+    let lenisInstance = null;
+    if (typeof Lenis !== "undefined") {
+      lenisInstance = new Lenis({
+        duration: 1.15,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        smoothWheel: true
+      });
+    }
+
+    document.getElementById("btn-to-projects").addEventListener("click", () => {
+      if (lenisInstance) {
+        lenisInstance.scrollTo("#projects-section", { offset: -86 });
+      } else {
+        document.getElementById("projects-section").scrollIntoView({ behavior: "smooth" });
+      }
+    });
+
+    if (typeof gsap !== "undefined") {
+      if (typeof ScrollTrigger !== "undefined") {
+        gsap.registerPlugin(ScrollTrigger);
+        if (lenisInstance) {
+          lenisInstance.on("scroll", ScrollTrigger.update);
+        }
+
+        // Per-word reveal on scroll for "my project"
+        gsap.from("#projects-section .word-inner", {
+          yPercent: 115,
+          opacity: 0,
+          duration: 0.75,
+          stagger: 0.065,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: "#projects-section",
+            start: "top 85%",
+            toggleActions: "play none none reverse"
+          }
+        });
+
+        gsap.from(".project-card", {
+          y: 32,
+          opacity: 0,
+          duration: 0.7,
+          stagger: 0.14,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: ".project-grid",
+            start: "top 88%",
+            toggleActions: "play none none reverse"
+          }
+        });
+      }
+
+      gsap.from("#hero-card", {
+        y: 22,
+        opacity: 0,
+        duration: 0.8,
+        ease: "power3.out"
+      });
+
+      if (lenisInstance) {
+        gsap.ticker.add((time) => {
+          lenisInstance.raf(time * 1000);
+        });
+        gsap.ticker.lagSmoothing(0);
+      }
+    } else if (lenisInstance) {
+      function lenisRaf(time) {
+        lenisInstance.raf(time);
+        requestAnimationFrame(lenisRaf);
+      }
+      requestAnimationFrame(lenisRaf);
+    }
+  </script>
+</body>
+</html>
