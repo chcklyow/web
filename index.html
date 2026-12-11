@@ -1,0 +1,1734 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>danarr.my.id — interactive archive &amp; playground</title>
+  <!-- GSAP, ScrollTrigger & Lenis -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script defer src="https://unpkg.com/lenis@1.1.18/dist/lenis.min.js"></script>
+  <style>
+    :root {
+      --bg-ink: #0a0c10;
+      --glass-surface: rgba(13, 17, 24, 0.64);
+      --glass-strong: rgba(12, 15, 22, 0.94);
+      --border-hairline: rgba(255, 255, 255, 0.16);
+      --border-bright: rgba(255, 255, 255, 0.34);
+      --text-main: #f8fafc;
+      --text-dim: rgba(226, 232, 240, 0.78);
+      --accent-mint: #4ade80;
+      --accent-ice: #bae6fd;
+      --accent-amber: #fbbf24;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html.lenis, html.lenis body {
+      height: auto;
+    }
+    .lenis.lenis-smooth {
+      scroll-behavior: auto !important;
+    }
+    .lenis.lenis-smooth [data-lenis-prevent] {
+      overscroll-behavior: contain;
+    }
+
+    body {
+      background-color: var(--bg-ink);
+      color: var(--text-main);
+      font-family: var(--sans);
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Ambient Live Winter Canvas */
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      image-rendering: pixelated;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Crisp High-DPI Snow Overlay Canvas */
+    #snow-layer {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 35%, transparent 42%, rgba(6, 8, 13, 0.56) 100%);
+    }
+
+    /* Native Checkbox State (Works with AND without JS!) */
+    #drawer-checkbox {
+      position: fixed;
+      opacity: 0;
+      pointer-events: none;
+      width: 0;
+      height: 0;
+    }
+
+    /* TOP TELEMETRY TICKER + CLOCK + HAMBURGER */
+    .top-chrome {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 90;
+      background: rgba(10, 13, 19, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .ticker-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 30px;
+      padding: 0 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      letter-spacing: 0.03em;
+      text-transform: lowercase;
+      gap: 12px;
+    }
+
+    .marquee-wrap {
+      flex: 1;
+      overflow: hidden;
+      mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+    }
+
+    .marquee-track {
+      display: inline-flex;
+      white-space: nowrap;
+      gap: 28px;
+      animation: marqueeScroll 22s linear infinite;
+      color: var(--text-dim);
+    }
+
+    .marquee-track span strong {
+      color: #fff;
+      font-weight: 600;
+    }
+
+    @keyframes marqueeScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    .live-clock-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #fff;
+      font-weight: 600;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-mint);
+      box-shadow: 0 0 8px var(--accent-mint);
+    }
+
+    /* Main Nav Bar */
+    .navbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+    }
+
+    .brand-monogram {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid var(--border-hairline);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #fff;
+      text-decoration: none;
+      user-select: none;
+    }
+
+    /* Hamburger Button (Garis Tiga) */
+    .menu-btn {
+      position: relative;
+      z-index: 95;
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .menu-btn:active {
+      transform: scale(0.94);
+    }
+
+    .menu-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: var(--border-bright);
+    }
+
+    .menu-btn .line {
+      width: 18px;
+      height: 1.8px;
+      background: #fff;
+      border-radius: 2px;
+      pointer-events: none;
+      transition: transform 0.25s ease, opacity 0.2s ease;
+    }
+
+    #drawer-checkbox:checked ~ .top-chrome .menu-btn .line:nth-child(1) {
+      transform: translateY(6.8px) rotate(45deg);
+    }
+    #drawer-checkbox:checked ~ .top-chrome .menu-btn .line:nth-child(2) {
+      opacity: 0;
+    }
+    #drawer-checkbox:checked ~ .top-chrome .menu-btn .line:nth-child(3) {
+      transform: translateY(-6.8px) rotate(-45deg);
+    }
+
+    /* Drawer Menu (Instagram & QRIS Donasi) */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(4, 6, 10, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+      cursor: pointer;
+    }
+
+    #drawer-checkbox:checked ~ .drawer-backdrop {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .drawer-sheet {
+      position: fixed;
+      top: 96px;
+      right: 16px;
+      left: 16px;
+      max-width: 390px;
+      margin-left: auto;
+      z-index: 85;
+      background: var(--glass-strong);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border-bright);
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      transform: translateY(-14px) scale(0.97);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease, visibility 0.22s ease;
+      text-transform: lowercase;
+    }
+
+    #drawer-checkbox:checked ~ .drawer-sheet {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .drawer-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 14px;
+    }
+
+    .drawer-close-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid var(--border-hairline);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .social-link-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 15px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-hairline);
+      color: #fff;
+      text-decoration: none;
+      margin-bottom: 14px;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .social-link-card:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: var(--border-bright);
+    }
+
+    .social-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .ig-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #f59e0b, #ec4899, #8b5cf6);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .qris-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-hairline);
+      border-radius: 18px;
+      padding: 15px;
+      text-align: center;
+    }
+
+    .qris-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      margin-bottom: 10px;
+    }
+
+    .qris-paper {
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 14px;
+      padding: 14px;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    }
+
+    .qris-merchant {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #0f172a;
+    }
+
+    .qris-svg {
+      width: 148px;
+      height: 148px;
+      display: block;
+      shape-rendering: crispEdges;
+    }
+
+    .qris-sub {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      color: #475569;
+    }
+
+    .qris-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn-mini {
+      flex: 1;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      cursor: pointer;
+      touch-action: manipulation;
+      text-transform: lowercase;
+    }
+
+    .btn-mini:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    /* MAIN CONTENT LAYOUT */
+    main {
+      position: relative;
+      z-index: 10;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 108px 18px 96px;
+    }
+
+    /* HERO SECTION */
+    .hero-wrap {
+      margin-bottom: 56px;
+    }
+
+    .editorial-card {
+      background: var(--glass-surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-hairline);
+      border-radius: 26px;
+      padding: 26px 24px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.36);
+      text-transform: lowercase;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .hero-top-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .kicker-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+    }
+
+    .loc-pill {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--text-dim);
+    }
+
+    .hero-title {
+      font-size: clamp(28px, 6.8vw, 42px);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: 0.26em;
+      row-gap: 0.08em;
+    }
+
+    .hero-title em {
+      font-style: italic;
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 400;
+      color: #86efac;
+    }
+
+    .hero-desc {
+      margin-top: 12px;
+      font-size: 14px;
+      color: var(--text-dim);
+      line-height: 1.6;
+      max-width: 560px;
+    }
+
+    /* Interactive Quick Status Strip inside Hero */
+    .hub-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .metric-tile {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .metric-label {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      color: var(--text-dim);
+    }
+
+    .metric-val {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 18px;
+      border-radius: 13px;
+      background: #f8fafc;
+      color: #090b10;
+      font-weight: 600;
+      font-size: 13px;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      touch-action: manipulation;
+      text-transform: lowercase;
+      transition: transform 0.18s ease, background 0.2s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary:hover {
+      background: #ffffff;
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 15px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid var(--border-hairline);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      text-transform: lowercase;
+      transition: transform 0.18s ease, background 0.2s ease;
+    }
+
+    .btn-ghost:active {
+      transform: scale(0.97);
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    /* SECTION 2: MY PROJECT (GSAP + SCROLLTRIGGER PER-WORD REVEAL) */
+    .projects-section {
+      scroll-margin-top: 94px;
+      padding-top: 8px;
+      padding-bottom: 40px;
+    }
+
+    .section-header {
+      margin-bottom: 20px;
+      text-transform: lowercase;
+    }
+
+    .section-kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent-mint);
+      margin-bottom: 6px;
+    }
+
+    .split-title {
+      font-size: clamp(28px, 6vw, 40px);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.28em;
+    }
+
+    .split-sub {
+      margin-top: 6px;
+      font-size: 13.5px;
+      color: var(--text-dim);
+      line-height: 1.5;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.28em;
+    }
+
+    .word-mask {
+      display: inline-block;
+      overflow: hidden;
+      vertical-align: bottom;
+      padding-bottom: 3px;
+    }
+
+    .word-inner {
+      display: inline-block;
+      will-change: transform, opacity;
+    }
+
+    .project-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+
+    .project-card {
+      background: var(--glass-surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-hairline);
+      border-radius: 22px;
+      padding: 20px;
+      text-decoration: none;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32);
+      text-transform: lowercase;
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+    }
+
+    .project-card:hover {
+      background: rgba(20, 26, 38, 0.74);
+      border-color: var(--border-bright);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .route-pill {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+    }
+
+    .card-arrow {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+    }
+
+    .card-body h3 {
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 5px;
+    }
+
+    .card-body p {
+      font-size: 13px;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+    }
+
+    /* Footer note safely above Netlify badge */
+    .footer-note {
+      margin-top: 32px;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.52);
+      text-transform: lowercase;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div class="vignette"></div>
+  <canvas id="snow-layer"></canvas>
+
+  <!-- Pure HTML/CSS Checkbox Toggle (100% clickable even in offline HTML Viewers) -->
+  <input type="checkbox" id="drawer-checkbox" aria-hidden="true" />
+
+  <!-- TOP HEADER: MARQUEE RUNNING TEXT + CLOCK + HAMBURGER -->
+  <header class="top-chrome">
+    <div class="ticker-strip">
+      <div class="marquee-wrap">
+        <div class="marquee-track">
+          <span><strong>danarr.my.id</strong> — creative archive &amp; ai playground</span>
+          <span>•</span>
+          <span>suasana live: <strong id="ticker-env">musim salju</strong></span>
+          <span>•</span>
+          <span>tap garis tiga di kanan atas untuk <strong>instagram &amp; qris donasi</strong></span>
+          <span>•</span>
+          <span>projects: <strong>/fitcheck</strong> &amp; <strong>/lakeside</strong></span>
+          <span>•</span>
+          <!-- Duplicated for seamless loop -->
+          <span><strong>danarr.my.id</strong> — creative archive &amp; ai playground</span>
+          <span>•</span>
+          <span>suasana live: <strong id="ticker-env-2">musim salju</strong></span>
+          <span>•</span>
+          <span>tap garis tiga di kanan atas untuk <strong>instagram &amp; qris donasi</strong></span>
+          <span>•</span>
+          <span>projects: <strong>/fitcheck</strong> &amp; <strong>/lakeside</strong></span>
+        </div>
+      </div>
+
+      <div class="live-clock-chip">
+        <span class="pulse-dot"></span>
+        <span id="clock-display">live</span>
+      </div>
+    </div>
+
+    <nav class="navbar">
+      <a href="#" class="brand-monogram" aria-label="Beranda">dn</a>
+
+      <label for="drawer-checkbox" class="menu-btn" id="menu-toggle" role="button" tabindex="0" aria-label="Buka menu Instagram &amp; QRIS">
+        <span class="line"></span>
+        <span class="line"></span>
+        <span class="line"></span>
+      </label>
+    </nav>
+  </header>
+
+  <!-- HAMBURGER DRAWER: INSTAGRAM & QRIS DONASI -->
+  <label for="drawer-checkbox" class="drawer-backdrop" id="drawer-backdrop" aria-label="Tutup menu"></label>
+  <aside class="drawer-sheet" id="drawer-sheet" data-lenis-prevent>
+    <div class="drawer-title">
+      <span>// connect &amp; support</span>
+      <label for="drawer-checkbox" class="drawer-close-btn" id="drawer-close" role="button" tabindex="0">tutup ✕</label>
+    </div>
+
+    <!-- Instagram Link -->
+    <a href="https://instagram.com/danarbs__" target="_blank" rel="noopener" class="social-link-card" id="ig-link">
+      <div class="social-left">
+        <div class="ig-badge">ig</div>
+        <div>
+          <div style="font-weight:600; font-size:13.5px;" id="ig-handle-text">@danarbs__</div>
+          <div style="font-size:11px; color:rgba(226,232,240,0.72);">follow instagram &amp; dm</div>
+        </div>
+      </div>
+      <span style="font-size:16px;">↗</span>
+    </a>
+
+    <!-- QRIS Donasi -->
+    <div class="qris-box">
+      <div class="qris-header">
+        <span style="font-weight:600; color:#fff;">qris donasi</span>
+        <span style="color:#fbbf24;">yoiki danar</span>
+      </div>
+
+      <div class="qris-paper">
+        <div class="qris-merchant">QRIS · YOIKI DANAR</div>
+        <svg id="qris-svg" class="qris-svg" viewBox="0 0 29 29" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QRIS Yoiki Danar">
+          <rect width="29" height="29" fill="#ffffff"/>
+          <rect x="0" y="0" width="7" height="7" fill="#0f172a"/>
+          <rect x="1" y="1" width="5" height="5" fill="#ffffff"/>
+          <rect x="2" y="2" width="3" height="3" fill="#0f172a"/>
+          <rect x="22" y="0" width="7" height="7" fill="#0f172a"/>
+          <rect x="23" y="1" width="5" height="5" fill="#ffffff"/>
+          <rect x="24" y="2" width="3" height="3" fill="#0f172a"/>
+          <rect x="0" y="22" width="7" height="7" fill="#0f172a"/>
+          <rect x="1" y="23" width="5" height="5" fill="#ffffff"/>
+          <rect x="2" y="24" width="3" height="3" fill="#0f172a"/>
+          <rect x="9" y="0" width="1" height="1" fill="#0f172a"/>
+          <rect x="13" y="0" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="1" width="1" height="1" fill="#0f172a"/>
+          <rect x="9" y="1" width="1" height="1" fill="#0f172a"/>
+          <rect x="10" y="1" width="1" height="1" fill="#0f172a"/>
+          <rect x="13" y="1" width="1" height="1" fill="#0f172a"/>
+          <rect x="14" y="1" width="1" height="1" fill="#0f172a"/>
+          <rect x="15" y="1" width="1" height="1" fill="#0f172a"/>
+          <rect x="16" y="1" width="1" height="1" fill="#0f172a"/>
+          <rect x="17" y="1" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="1" width="1" height="1" fill="#0f172a"/>
+          <rect x="19" y="1" width="1" height="1" fill="#0f172a"/>
+          <rect x="9" y="2" width="1" height="1" fill="#0f172a"/>
+          <rect x="11" y="2" width="1" height="1" fill="#0f172a"/>
+          <rect x="13" y="2" width="1" height="1" fill="#0f172a"/>
+          <rect x="16" y="2" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="2" width="1" height="1" fill="#0f172a"/>
+          <rect x="20" y="2" width="1" height="1" fill="#0f172a"/>
+          <rect x="13" y="3" width="1" height="1" fill="#0f172a"/>
+          <rect x="15" y="3" width="1" height="1" fill="#0f172a"/>
+          <rect x="16" y="3" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="3" width="1" height="1" fill="#0f172a"/>
+          <rect x="20" y="3" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="4" width="1" height="1" fill="#0f172a"/>
+          <rect x="10" y="4" width="1" height="1" fill="#0f172a"/>
+          <rect x="11" y="4" width="1" height="1" fill="#0f172a"/>
+          <rect x="17" y="4" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="4" width="1" height="1" fill="#0f172a"/>
+          <rect x="20" y="4" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="5" width="1" height="1" fill="#0f172a"/>
+          <rect x="9" y="5" width="1" height="1" fill="#0f172a"/>
+          <rect x="11" y="5" width="1" height="1" fill="#0f172a"/>
+          <rect x="12" y="5" width="1" height="1" fill="#0f172a"/>
+          <rect x="13" y="5" width="1" height="1" fill="#0f172a"/>
+          <rect x="19" y="5" width="1" height="1" fill="#0f172a"/>
+          <rect x="20" y="5" width="1" height="1" fill="#0f172a"/>
+          <rect x="11" y="6" width="1" height="1" fill="#0f172a"/>
+          <rect x="15" y="6" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="6" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="7" width="1" height="1" fill="#0f172a"/>
+          <rect x="10" y="7" width="1" height="1" fill="#0f172a"/>
+          <rect x="11" y="7" width="1" height="1" fill="#0f172a"/>
+          <rect x="15" y="7" width="1" height="1" fill="#0f172a"/>
+          <rect x="17" y="7" width="1" height="1" fill="#0f172a"/>
+          <rect x="19" y="7" width="1" height="1" fill="#0f172a"/>
+          <rect x="20" y="7" width="1" height="1" fill="#0f172a"/>
+          <rect x="0" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="3" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="4" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="5" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="6" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="7" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="11" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="12" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="13" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="14" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="15" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="16" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="20" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="21" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="22" y="8" width="1" height="1" fill="#0f172a"/>
+          <rect x="0" y="9" width="1" height="1" fill="#0f172a"/>
+          <rect x="1" y="9" width="1" height="1" fill="#0f172a"/>
+          <rect x="2" y="9" width="1" height="1" fill="#0f172a"/>
+          <rect x="3" y="9" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="9" width="1" height="1" fill="#0f172a"/>
+          <rect x="10" y="9" width="1" height="1" fill="#0f172a"/>
+          <rect x="15" y="9" width="1" height="1" fill="#0f172a"/>
+          <rect x="16" y="9" width="1" height="1" fill="#0f172a"/>
+          <rect x="17" y="9" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="9" width="1" height="1" fill="#0f172a"/>
+          <rect x="20" y="9" width="1" height="1" fill="#0f172a"/>
+          <rect x="26" y="9" width="1" height="1" fill="#0f172a"/>
+          <rect x="27" y="9" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="9" width="1" height="1" fill="#0f172a"/>
+          <rect x="0" y="10" width="1" height="1" fill="#0f172a"/>
+          <rect x="5" y="10" width="1" height="1" fill="#0f172a"/>
+          <rect x="13" y="10" width="1" height="1" fill="#0f172a"/>
+          <rect x="14" y="10" width="1" height="1" fill="#0f172a"/>
+          <rect x="17" y="10" width="1" height="1" fill="#0f172a"/>
+          <rect x="20" y="10" width="1" height="1" fill="#0f172a"/>
+          <rect x="21" y="10" width="1" height="1" fill="#0f172a"/>
+          <rect x="22" y="10" width="1" height="1" fill="#0f172a"/>
+          <rect x="24" y="10" width="1" height="1" fill="#0f172a"/>
+          <rect x="27" y="10" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="10" width="1" height="1" fill="#0f172a"/>
+          <rect x="0" y="11" width="1" height="1" fill="#0f172a"/>
+          <rect x="2" y="11" width="1" height="1" fill="#0f172a"/>
+          <rect x="4" y="11" width="1" height="1" fill="#0f172a"/>
+          <rect x="9" y="11" width="1" height="1" fill="#0f172a"/>
+          <rect x="22" y="11" width="1" height="1" fill="#0f172a"/>
+          <rect x="23" y="11" width="1" height="1" fill="#0f172a"/>
+          <rect x="24" y="11" width="1" height="1" fill="#0f172a"/>
+          <rect x="25" y="11" width="1" height="1" fill="#0f172a"/>
+          <rect x="26" y="11" width="1" height="1" fill="#0f172a"/>
+          <rect x="27" y="11" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="11" width="1" height="1" fill="#0f172a"/>
+          <rect x="0" y="12" width="1" height="1" fill="#0f172a"/>
+          <rect x="1" y="12" width="1" height="1" fill="#0f172a"/>
+          <rect x="2" y="12" width="1" height="1" fill="#0f172a"/>
+          <rect x="3" y="12" width="1" height="1" fill="#0f172a"/>
+          <rect x="4" y="12" width="1" height="1" fill="#0f172a"/>
+          <rect x="6" y="12" width="1" height="1" fill="#0f172a"/>
+          <rect x="7" y="12" width="1" height="1" fill="#0f172a"/>
+          <rect x="9" y="12" width="1" height="1" fill="#0f172a"/>
+          <rect x="25" y="12" width="1" height="1" fill="#0f172a"/>
+          <rect x="26" y="12" width="1" height="1" fill="#0f172a"/>
+          <rect x="27" y="12" width="1" height="1" fill="#0f172a"/>
+          <rect x="5" y="13" width="1" height="1" fill="#0f172a"/>
+          <rect x="6" y="13" width="1" height="1" fill="#0f172a"/>
+          <rect x="19" y="13" width="1" height="1" fill="#0f172a"/>
+          <rect x="21" y="13" width="1" height="1" fill="#0f172a"/>
+          <rect x="22" y="13" width="1" height="1" fill="#0f172a"/>
+          <rect x="24" y="13" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="13" width="1" height="1" fill="#0f172a"/>
+          <rect x="0" y="14" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="14" width="1" height="1" fill="#0f172a"/>
+          <rect x="9" y="14" width="1" height="1" fill="#0f172a"/>
+          <rect x="22" y="14" width="1" height="1" fill="#0f172a"/>
+          <rect x="23" y="14" width="1" height="1" fill="#0f172a"/>
+          <rect x="24" y="14" width="1" height="1" fill="#0f172a"/>
+          <rect x="25" y="14" width="1" height="1" fill="#0f172a"/>
+          <rect x="26" y="14" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="14" width="1" height="1" fill="#0f172a"/>
+          <rect x="4" y="15" width="1" height="1" fill="#0f172a"/>
+          <rect x="6" y="15" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="15" width="1" height="1" fill="#0f172a"/>
+          <rect x="9" y="15" width="1" height="1" fill="#0f172a"/>
+          <rect x="19" y="15" width="1" height="1" fill="#0f172a"/>
+          <rect x="20" y="15" width="1" height="1" fill="#0f172a"/>
+          <rect x="21" y="15" width="1" height="1" fill="#0f172a"/>
+          <rect x="23" y="15" width="1" height="1" fill="#0f172a"/>
+          <rect x="24" y="15" width="1" height="1" fill="#0f172a"/>
+          <rect x="25" y="15" width="1" height="1" fill="#0f172a"/>
+          <rect x="26" y="15" width="1" height="1" fill="#0f172a"/>
+          <rect x="27" y="15" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="15" width="1" height="1" fill="#0f172a"/>
+          <rect x="0" y="16" width="1" height="1" fill="#0f172a"/>
+          <rect x="1" y="16" width="1" height="1" fill="#0f172a"/>
+          <rect x="2" y="16" width="1" height="1" fill="#0f172a"/>
+          <rect x="4" y="16" width="1" height="1" fill="#0f172a"/>
+          <rect x="5" y="16" width="1" height="1" fill="#0f172a"/>
+          <rect x="7" y="16" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="16" width="1" height="1" fill="#0f172a"/>
+          <rect x="20" y="16" width="1" height="1" fill="#0f172a"/>
+          <rect x="21" y="16" width="1" height="1" fill="#0f172a"/>
+          <rect x="0" y="17" width="1" height="1" fill="#0f172a"/>
+          <rect x="1" y="17" width="1" height="1" fill="#0f172a"/>
+          <rect x="2" y="17" width="1" height="1" fill="#0f172a"/>
+          <rect x="7" y="17" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="17" width="1" height="1" fill="#0f172a"/>
+          <rect x="9" y="17" width="1" height="1" fill="#0f172a"/>
+          <rect x="19" y="17" width="1" height="1" fill="#0f172a"/>
+          <rect x="21" y="17" width="1" height="1" fill="#0f172a"/>
+          <rect x="23" y="17" width="1" height="1" fill="#0f172a"/>
+          <rect x="24" y="17" width="1" height="1" fill="#0f172a"/>
+          <rect x="26" y="17" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="17" width="1" height="1" fill="#0f172a"/>
+          <rect x="1" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="2" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="3" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="4" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="5" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="6" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="11" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="13" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="17" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="19" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="20" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="21" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="23" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="26" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="18" width="1" height="1" fill="#0f172a"/>
+          <rect x="1" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="3" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="5" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="6" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="7" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="9" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="14" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="15" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="16" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="21" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="22" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="23" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="24" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="25" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="19" width="1" height="1" fill="#0f172a"/>
+          <rect x="2" y="20" width="1" height="1" fill="#0f172a"/>
+          <rect x="4" y="20" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="20" width="1" height="1" fill="#0f172a"/>
+          <rect x="9" y="20" width="1" height="1" fill="#0f172a"/>
+          <rect x="10" y="20" width="1" height="1" fill="#0f172a"/>
+          <rect x="19" y="20" width="1" height="1" fill="#0f172a"/>
+          <rect x="23" y="20" width="1" height="1" fill="#0f172a"/>
+          <rect x="24" y="20" width="1" height="1" fill="#0f172a"/>
+          <rect x="25" y="20" width="1" height="1" fill="#0f172a"/>
+          <rect x="26" y="20" width="1" height="1" fill="#0f172a"/>
+          <rect x="27" y="20" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="9" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="10" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="12" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="14" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="16" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="17" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="19" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="21" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="22" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="23" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="25" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="26" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="21" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="22" width="1" height="1" fill="#0f172a"/>
+          <rect x="10" y="22" width="1" height="1" fill="#0f172a"/>
+          <rect x="11" y="22" width="1" height="1" fill="#0f172a"/>
+          <rect x="12" y="22" width="1" height="1" fill="#0f172a"/>
+          <rect x="14" y="22" width="1" height="1" fill="#0f172a"/>
+          <rect x="15" y="22" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="22" width="1" height="1" fill="#0f172a"/>
+          <rect x="21" y="22" width="1" height="1" fill="#0f172a"/>
+          <rect x="22" y="22" width="1" height="1" fill="#0f172a"/>
+          <rect x="23" y="22" width="1" height="1" fill="#0f172a"/>
+          <rect x="25" y="22" width="1" height="1" fill="#0f172a"/>
+          <rect x="27" y="22" width="1" height="1" fill="#0f172a"/>
+          <rect x="10" y="23" width="1" height="1" fill="#0f172a"/>
+          <rect x="11" y="23" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="23" width="1" height="1" fill="#0f172a"/>
+          <rect x="19" y="23" width="1" height="1" fill="#0f172a"/>
+          <rect x="26" y="23" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="23" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="24" width="1" height="1" fill="#0f172a"/>
+          <rect x="13" y="24" width="1" height="1" fill="#0f172a"/>
+          <rect x="14" y="24" width="1" height="1" fill="#0f172a"/>
+          <rect x="15" y="24" width="1" height="1" fill="#0f172a"/>
+          <rect x="16" y="24" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="24" width="1" height="1" fill="#0f172a"/>
+          <rect x="20" y="24" width="1" height="1" fill="#0f172a"/>
+          <rect x="21" y="24" width="1" height="1" fill="#0f172a"/>
+          <rect x="22" y="24" width="1" height="1" fill="#0f172a"/>
+          <rect x="23" y="24" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="24" width="1" height="1" fill="#0f172a"/>
+          <rect x="10" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="11" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="12" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="13" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="15" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="16" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="17" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="19" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="20" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="21" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="24" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="25" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="27" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="25" width="1" height="1" fill="#0f172a"/>
+          <rect x="10" y="26" width="1" height="1" fill="#0f172a"/>
+          <rect x="12" y="26" width="1" height="1" fill="#0f172a"/>
+          <rect x="14" y="26" width="1" height="1" fill="#0f172a"/>
+          <rect x="15" y="26" width="1" height="1" fill="#0f172a"/>
+          <rect x="16" y="26" width="1" height="1" fill="#0f172a"/>
+          <rect x="17" y="26" width="1" height="1" fill="#0f172a"/>
+          <rect x="19" y="26" width="1" height="1" fill="#0f172a"/>
+          <rect x="21" y="26" width="1" height="1" fill="#0f172a"/>
+          <rect x="22" y="26" width="1" height="1" fill="#0f172a"/>
+          <rect x="27" y="26" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="26" width="1" height="1" fill="#0f172a"/>
+          <rect x="14" y="27" width="1" height="1" fill="#0f172a"/>
+          <rect x="17" y="27" width="1" height="1" fill="#0f172a"/>
+          <rect x="23" y="27" width="1" height="1" fill="#0f172a"/>
+          <rect x="25" y="27" width="1" height="1" fill="#0f172a"/>
+          <rect x="26" y="27" width="1" height="1" fill="#0f172a"/>
+          <rect x="27" y="27" width="1" height="1" fill="#0f172a"/>
+          <rect x="28" y="27" width="1" height="1" fill="#0f172a"/>
+          <rect x="8" y="28" width="1" height="1" fill="#0f172a"/>
+          <rect x="9" y="28" width="1" height="1" fill="#0f172a"/>
+          <rect x="10" y="28" width="1" height="1" fill="#0f172a"/>
+          <rect x="11" y="28" width="1" height="1" fill="#0f172a"/>
+          <rect x="12" y="28" width="1" height="1" fill="#0f172a"/>
+          <rect x="13" y="28" width="1" height="1" fill="#0f172a"/>
+          <rect x="16" y="28" width="1" height="1" fill="#0f172a"/>
+          <rect x="17" y="28" width="1" height="1" fill="#0f172a"/>
+          <rect x="18" y="28" width="1" height="1" fill="#0f172a"/>
+          <rect x="19" y="28" width="1" height="1" fill="#0f172a"/>
+          <rect x="24" y="28" width="1" height="1" fill="#0f172a"/>
+          <rect x="26" y="28" width="1" height="1" fill="#0f172a"/>
+          <rect x="10" y="11" width="9" height="7" rx="1" fill="#0f172a"/>
+          <text x="14.5" y="15.3" fill="#ffffff" font-family="monospace" font-size="2.5" font-weight="bold" text-anchor="middle">QRIS</text>
+        </svg>
+        <div class="qris-sub">scan via dana / gopay / ovo / m-banking</div>
+      </div>
+
+      <div class="qris-actions">
+        <button type="button" class="btn-mini" id="download-qris">simpan qris</button>
+        <button type="button" class="btn-mini" id="copy-domain">salin link web</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN SCROLLABLE CONTENT -->
+  <main>
+    <div class="hero-wrap">
+      <section class="editorial-card" id="hero-card">
+        <div class="hero-top-meta">
+          <span class="kicker-pill">❄ interactive web archive</span>
+          <span class="loc-pill">id · wib</span>
+        </div>
+
+        <div>
+          <h1 class="hero-title" data-split-words>Eksplorasi kode, <em>visual piksel</em>, dan alat AI.</h1>
+          <p class="hero-desc">Selamat datang di ruang eksperimen digital danar. Tempat mengumpulkan aplikasi web interaktif, eksperimen kanvas piksel, dan utilitas berbasis AI.</p>
+        </div>
+
+        <div class="hub-metrics">
+          <div class="metric-tile">
+            <span class="metric-label">active builds</span>
+            <span class="metric-val">02 projects</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">motion stack</span>
+            <span class="metric-val">gsap + lenis</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">season mode</span>
+            <span class="metric-val" id="metric-env">winter snow</span>
+          </div>
+        </div>
+
+        <div class="hero-cta-row">
+          <a href="#projects-section" class="btn-primary" id="btn-to-projects">
+            <span>lihat my project</span>
+            <span>↓</span>
+          </a>
+          <label for="drawer-checkbox" class="btn-ghost" id="btn-open-qris" role="button" tabindex="0">
+            <span>☕ donate / qris</span>
+          </label>
+        </div>
+      </section>
+    </div>
+
+    <!-- SECTION: MY PROJECT (GSAP + SCROLLTRIGGER PER-WORD REVEAL) -->
+    <section class="projects-section" id="projects-section">
+      <div class="section-header">
+        <div class="section-kicker">// selected works</div>
+        <h2 class="split-title" data-split-words>my project</h2>
+        <p class="split-sub" data-split-words>aplikasi web dan eksperimen visual interaktif yang aktif dikembangkan.</p>
+      </div>
+
+      <div class="project-grid">
+        <!-- Project 1: FitCheck -->
+        <a href="./fitcheck/" class="project-card">
+          <div class="card-top">
+            <span class="route-pill">danarr.my.id/fitcheck</span>
+            <span class="card-arrow">↗</span>
+          </div>
+          <div class="card-body">
+            <h3>fitcheck</h3>
+            <p>ai outfit styling engine untuk menganalisis foto atasan, bawahan, dan sepatu agar paduan warna dan siluet selalu serasi.</p>
+          </div>
+          <div class="card-tags">
+            <span class="tag">ai styling</span>
+            <span class="tag">wardrobe</span>
+            <span class="tag">outfit matcher</span>
+          </div>
+        </a>
+
+        <!-- Project 2: Lakeside -->
+        <a href="./lakeside/" class="project-card">
+          <div class="card-top">
+            <span class="route-pill">danarr.my.id/lakeside</span>
+            <span class="card-arrow">↗</span>
+          </div>
+          <div class="card-body">
+            <h3>lakeside ambient</h3>
+            <p>kanvas seni piksel bayer-dither dengan kontrol waktu (pagi/sore/malam), 4 musim, dan lumba-lumba interaktif.</p>
+          </div>
+          <div class="card-tags">
+            <span class="tag">bayer dither</span>
+            <span class="tag">gsap 60fps</span>
+            <span class="tag">4 seasons</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="footer-note">
+        danarr.my.id · tap menu garis tiga di atas untuk ig &amp; qris donasi
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      // =========================================================
+      // PENGATURAN CEPAT INSTAGRAM
+      // =========================================================
+      const IG_USERNAME = "danarbs__";
+      const igHandleEl = document.getElementById("ig-handle-text");
+      const igLinkEl = document.getElementById("ig-link");
+      if (igHandleEl) igHandleEl.textContent = "@" + IG_USERNAME;
+      if (igLinkEl) igLinkEl.href = "https://instagram.com/" + IG_USERNAME;
+
+      // =========================================================
+      // 1. REAL-TIME LIVE CLOCK (WAKTU LOKAL PERANGKAT)
+      // =========================================================
+      const clockEl = document.getElementById("clock-display");
+      const tickerEnv1 = document.getElementById("ticker-env");
+      const tickerEnv2 = document.getElementById("ticker-env-2");
+      const metricEnvEl = document.getElementById("metric-env");
+
+      function getTimeKey() {
+        const now = new Date();
+        const h = now.getHours();
+        const m = now.getMinutes();
+        const s = now.getSeconds();
+
+        if (clockEl) {
+          clockEl.textContent =
+            String(h).padStart(2, "0") + ":" +
+            String(m).padStart(2, "0") + ":" +
+            String(s).padStart(2, "0");
+        }
+
+        const tf = h + m / 60;
+        let tKey = "malam";
+        if (tf >= 6 && tf < 16) tKey = "pagi";
+        else if (tf >= 16 && tf < 18.5) tKey = "sore";
+
+        const labelStr = tKey + " · musim salju";
+        if (tickerEnv1) tickerEnv1.textContent = labelStr;
+        if (tickerEnv2) tickerEnv2.textContent = labelStr;
+        if (metricEnvEl) metricEnvEl.textContent = tKey + " / salju";
+        return tKey;
+      }
+
+      getTimeKey();
+      setInterval(getTimeKey, 1000);
+
+      // =========================================================
+      // 2. DRAWER CONTROLS (KEYBOARD ESC + QRIS DOWNLOAD & COPY)
+      // =========================================================
+      const drawerCheckbox = document.getElementById("drawer-checkbox");
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && drawerCheckbox && drawerCheckbox.checked) {
+          drawerCheckbox.checked = false;
+        }
+      });
+
+      const dlQrisBtn = document.getElementById("download-qris");
+      if (dlQrisBtn) {
+        dlQrisBtn.addEventListener("click", function () {
+          const svgEl = document.getElementById("qris-svg");
+          if (!svgEl) return;
+          const serializer = new XMLSerializer();
+          const svgStr = serializer.serializeToString(svgEl);
+          const svgBlob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+          const url = URL.createObjectURL(svgBlob);
+          const img = new Image();
+          img.onload = function () {
+            const c = document.createElement("canvas");
+            c.width = 512;
+            c.height = 512;
+            const cx = c.getContext("2d");
+            cx.fillStyle = "#ffffff";
+            cx.fillRect(0, 0, 512, 512);
+            cx.drawImage(img, 24, 24, 464, 464);
+            URL.revokeObjectURL(url);
+            const link = document.createElement("a");
+            link.download = "qris-yoiki-danar.png";
+            link.href = c.toDataURL("image/png");
+            link.click();
+          };
+          img.src = url;
+        });
+      }
+
+      const copyDomainBtn = document.getElementById("copy-domain");
+      if (copyDomainBtn) {
+        copyDomainBtn.addEventListener("click", function () {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText("https://danarr.my.id");
+          }
+          const oldText = this.textContent;
+          this.textContent = "tersalin ✓";
+          setTimeout(() => { this.textContent = oldText; }, 1500);
+        });
+      }
+
+      // =========================================================
+      // 3. LATAR BELAKANG MUSIM SALJU (WINTER PIXEL + SALJU TURUN)
+      // =========================================================
+      const canvas = document.getElementById("scene");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      let W = 280;
+      let H = 180;
+
+      const BAYER = [
+        [ 0,  8,  2, 10],
+        [12,  4, 14,  6],
+        [ 3, 11,  1,  9],
+        [15,  7, 13,  5]
+      ];
+
+      const TIME_PALETTES = {
+        pagi: {
+          skyTop: [64, 132, 198],
+          skyBot: [194, 226, 244],
+          sunColor: [248, 250, 255],
+          waterTop: [82, 148, 184],
+          waterBot: [42, 92, 132],
+          starAlpha: 0,
+          ambientDarkness: 1.0
+        },
+        sore: {
+          skyTop: [74, 54, 104],
+          skyBot: [228, 152, 112],
+          sunColor: [255, 218, 165],
+          waterTop: [164, 112, 118],
+          waterBot: [52, 54, 88],
+          starAlpha: 0.25,
+          ambientDarkness: 0.88
+        },
+        malam: {
+          skyTop: [10, 17, 38],
+          skyBot: [28, 52, 92],
+          sunColor: [224, 238, 255],
+          waterTop: [22, 44, 78],
+          waterBot: [10, 20, 42],
+          starAlpha: 1.0,
+          ambientDarkness: 0.56
+        }
+      };
+
+      const WINTER_PALETTE = {
+        trunk: [48, 52, 64],
+        leafDark: [62, 84, 108],
+        leafMid: [154, 184, 214],
+        leafLight: [242, 248, 255],
+        grassDark: [138, 164, 192],
+        grassLight: [234, 242, 255],
+        particle: [250, 253, 255]
+      };
+
+      const pixelSnow = Array.from({ length: 75 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        speedX: (Math.random() - 0.5) * 0.035,
+        speedY: 0.03 + Math.random() * 0.055,
+        phase: Math.random() * Math.PI * 2,
+        big: Math.random() > 0.65
+      }));
+
+      const stars = Array.from({ length: 48 }, () => ({
+        x: Math.random(),
+        y: Math.random() * 0.64,
+        twinkle: Math.random() * Math.PI * 2
+      }));
+
+      const snowCanvas = document.getElementById("snow-layer");
+      const snowCtx = snowCanvas.getContext("2d");
+      let SW = window.innerWidth;
+      let SH = window.innerHeight;
+
+      const crispFlakes = Array.from({ length: 95 }, () => ({
+        x: Math.random() * SW,
+        y: Math.random() * SH,
+        r: 1.1 + Math.random() * 2.4,
+        vy: 26 + Math.random() * 48,
+        vx: (Math.random() - 0.5) * 18,
+        drift: 0.6 + Math.random() * 1.4,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.38 + Math.random() * 0.55
+      }));
+
+      function resize() {
+        SW = window.innerWidth;
+        SH = window.innerHeight;
+        const aspect = SW / Math.max(1, SH);
+        H = 180;
+        W = Math.max(180, Math.round(H * aspect));
+        canvas.width = W;
+        canvas.height = H;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        snowCanvas.width = Math.round(SW * dpr);
+        snowCanvas.height = Math.round(SH * dpr);
+        snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const lerpColor = (c1, c2, t) => [
+        lerp(c1[0], c2[0], t),
+        lerp(c1[1], c2[1], t),
+        lerp(c1[2], c2[2], t)
+      ];
+      const hash = (x, y) => {
+        const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+        return n - Math.floor(n);
+      };
+
+      let imgData = null;
+      let lastFrameMs = performance.now();
+
+      function renderLoop(nowMs) {
+        const dt = Math.min(0.05, (nowMs - lastFrameMs) * 0.001);
+        lastFrameMs = nowMs;
+        const t = nowMs * 0.001;
+
+        const tKey = getTimeKey();
+        const time = TIME_PALETTES[tKey];
+        const darkMult = time.ambientDarkness;
+
+        if (!imgData || imgData.width !== W || imgData.height !== H) {
+          imgData = ctx.createImageData(W, H);
+        }
+        const data = imgData.data;
+
+        const horizonY = Math.floor(H * 0.68);
+        const shoreY = Math.floor(H * 0.85);
+        const treeX = Math.floor(W * 0.82);
+        const branchY = Math.floor(H * 0.24);
+        const swingCenterX = Math.floor(W * 0.62);
+
+        const swingAngle = Math.sin(t * 1.4) * 0.085 + Math.sin(t * 0.6) * 0.025;
+        const ropeLen = H * 0.43;
+        const seatX = swingCenterX + Math.sin(swingAngle) * ropeLen;
+        const seatY = branchY + Math.cos(swingAngle) * ropeLen;
+
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            let col;
+            const nx = x / W;
+            const ny = y / H;
+
+            if (y < horizonY) {
+              const skyT = y / horizonY;
+              col = lerpColor(time.skyTop, time.skyBot, Math.pow(skyT, 1.2));
+              const dx = (nx - 0.30) * (W / H);
+              const dy = ny - 0.34;
+              const dist = Math.sqrt(dx * dx + dy * dy);
+              const glow = Math.max(0, 1 - dist * 2.1);
+              col = lerpColor(col, time.sunColor, Math.pow(glow, 2.2) * 0.85);
+            } else if (y < shoreY) {
+              const waterT = (y - horizonY) / (shoreY - horizonY);
+              const ripple = Math.sin(y * 0.95 - t * 2.6 + Math.sin(x * 0.16 + t) * 1.8);
+              col = lerpColor(time.waterTop, time.waterBot, waterT);
+
+              const reflectDist = Math.abs(nx - 0.30 + ripple * 0.015);
+              if (reflectDist < 0.14) {
+                const shimmer = (1 - reflectDist / 0.14) * (ripple > 0.2 ? 0.6 : 0.18);
+                col = lerpColor(col, time.sunColor, shimmer);
+              }
+            } else {
+              const grassT = (y - shoreY) / (H - shoreY);
+              const blade = hash(x, Math.floor(y * 0.7));
+              const baseGrass = lerpColor(WINTER_PALETTE.grassDark, WINTER_PALETTE.grassLight, blade * 0.65 + grassT * 0.35);
+              col = [baseGrass[0] * darkMult, baseGrass[1] * darkMult, baseGrass[2] * darkMult];
+            }
+
+            const bayerVal = (BAYER[y & 3][x & 3] / 16 - 0.5) * 24;
+            const idx = (y * W + x) * 4;
+            data[idx]     = Math.min(255, Math.max(0, col[0] + bayerVal));
+            data[idx + 1] = Math.min(255, Math.max(0, col[1] + bayerVal));
+            data[idx + 2] = Math.min(255, Math.max(0, col[2] + bayerVal));
+            data[idx + 3] = 255;
+          }
+        }
+
+        function setPixel(px, py, c, alpha = 1) {
+          const ix = Math.round(px);
+          const iy = Math.round(py);
+          if (ix < 0 || ix >= W || iy < 0 || iy >= H) return;
+          const idx = (iy * W + ix) * 4;
+          const bayerVal = (BAYER[iy & 3][ix & 3] / 16 - 0.5) * 16;
+          data[idx]     = Math.min(255, Math.max(0, lerp(data[idx], c[0] + bayerVal, alpha)));
+          data[idx + 1] = Math.min(255, Math.max(0, lerp(data[idx + 1], c[1] + bayerVal, alpha)));
+          data[idx + 2] = Math.min(255, Math.max(0, lerp(data[idx + 2], c[2] + bayerVal, alpha)));
+        }
+
+        if (time.starAlpha > 0) {
+          for (const st of stars) {
+            const blink = (Math.sin(t * 2.5 + st.twinkle) * 0.5 + 0.5) * time.starAlpha;
+            if (blink > 0.25) setPixel(st.x * W, st.y * H, [255, 255, 255], blink);
+          }
+        }
+
+        const trunkCol = [
+          WINTER_PALETTE.trunk[0] * darkMult,
+          WINTER_PALETTE.trunk[1] * darkMult,
+          WINTER_PALETTE.trunk[2] * darkMult
+        ];
+        for (let y = Math.floor(H * 0.08); y < Math.floor(H * 0.92); y++) {
+          const progress = (y - H * 0.08) / (H * 0.84);
+          const trunkWidth = 6 + Math.pow(progress, 1.8) * 14 + Math.sin(y * 0.12) * 1.5;
+          const curveX = treeX + Math.sin(progress * 3.2) * 5;
+          for (let dx = -trunkWidth; dx <= trunkWidth; dx++) {
+            const shade = dx < 0 ? 1.15 : 0.75;
+            setPixel(curveX + dx, y, [trunkCol[0] * shade, trunkCol[1] * shade, trunkCol[2] * shade]);
+          }
+        }
+        for (let x = Math.floor(W * 0.44); x <= treeX; x++) {
+          const bp = (x - W * 0.44) / (treeX - W * 0.44);
+          const by = branchY + Math.sin(bp * 4) * 2.5 - bp * 4;
+          const thick = 2 + bp * 5;
+          for (let dy = -thick; dy <= thick; dy++) setPixel(x, by + dy, trunkCol);
+        }
+
+        const seatHalfW = 9;
+        for (const side of [-1, 1]) {
+          const topX = swingCenterX + side * (seatHalfW - 1);
+          const botX = seatX + side * seatHalfW;
+          const steps = Math.ceil(ropeLen);
+          for (let i = 0; i <= steps; i++) {
+            const st = i / steps;
+            setPixel(lerp(topX, botX, st), lerp(branchY, seatY, st), [225, 232, 244], 0.9);
+          }
+        }
+        for (let dx = -seatHalfW - 1; dx <= seatHalfW + 1; dx++) {
+          setPixel(seatX + dx, seatY, [225 * darkMult, 236 * darkMult, 250 * darkMult]);
+          setPixel(seatX + dx, seatY + 1, [110 * darkMult, 86 * darkMult, 72 * darkMult]);
+        }
+
+        const wind = Math.sin(t * 1.8) * 2.2;
+        for (let y = 0; y < Math.floor(H * 0.56); y++) {
+          for (let x = 0; x < W; x++) {
+            const nx = x / W;
+            const ny = y / H;
+            const canopyMask =
+              (1 - ny * 1.98) +
+              (nx - 0.38) * 0.55 +
+              Math.sin(nx * 14 + t * 0.8) * 0.08 +
+              Math.cos(ny * 18) * 0.08;
+            const vineWave = Math.sin(x * 0.45) * 0.13 + Math.cos(x * 0.22) * 0.1;
+            const isVine = ny < (0.26 + vineWave) && (nx < 0.35 || nx > 0.66);
+
+            if (canopyMask > 0.22 || isVine) {
+              const swayX = x + wind * (ny * 1.6);
+              const hVal = hash(Math.floor(swayX * 0.8), Math.floor(y * 0.8));
+              if (hVal > 0.30) {
+                let leafCol = WINTER_PALETTE.leafDark;
+                if (hVal > 0.68) leafCol = WINTER_PALETTE.leafLight;
+                else if (hVal > 0.45) leafCol = WINTER_PALETTE.leafMid;
+                setPixel(swayX, y, [leafCol[0] * darkMult, leafCol[1] * darkMult, leafCol[2] * darkMult], 0.95);
+              }
+            }
+          }
+        }
+
+        for (const p of pixelSnow) {
+          p.x += (p.speedX + Math.sin(t * 1.4 + p.phase) * 0.025) * dt;
+          p.y += p.speedY * dt;
+          if (p.y > 0.96) { p.y = 0.01; p.x = Math.random(); }
+          if (p.x < 0) p.x += 1;
+          if (p.x > 1) p.x -= 1;
+
+          const px = p.x * W;
+          const py = p.y * H;
+          setPixel(px, py, WINTER_PALETTE.particle, 0.95);
+          if (p.big) {
+            setPixel(px + 1, py, WINTER_PALETTE.particle, 0.7);
+            setPixel(px, py + 1, WINTER_PALETTE.particle, 0.7);
+          }
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+
+        snowCtx.clearRect(0, 0, SW, SH);
+        for (const f of crispFlakes) {
+          f.y += f.vy * dt;
+          f.x += (f.vx + Math.sin(t * f.drift + f.phase) * 16) * dt;
+          if (f.y > SH + 6) {
+            f.y = -6;
+            f.x = Math.random() * SW;
+          }
+          if (f.x < -8) f.x = SW + 8;
+          if (f.x > SW + 8) f.x = -8;
+
+          snowCtx.beginPath();
+          snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          snowCtx.fillStyle = "rgba(248, 252, 255, " + f.alpha.toFixed(2) + ")";
+          snowCtx.fill();
+        }
+
+        requestAnimationFrame(renderLoop);
+      }
+
+      requestAnimationFrame(renderLoop);
+
+      // =========================================================
+      // 4. GSAP + SCROLLTRIGGER (JUDUL PER KATA) + LENIS SMOOTH SCROLL
+      // =========================================================
+      function splitTextIntoWords(el) {
+        const nodes = Array.from(el.childNodes);
+        const fragments = [];
+        nodes.forEach(function (node) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            const parts = node.textContent.trim().split(/\s+/).filter(Boolean);
+            parts.forEach(function (word) {
+              fragments.push('<span class="word-mask"><span class="word-inner">' + word + '</span></span>');
+            });
+          } else if (node.nodeType === Node.ELEMENT_NODE) {
+            const tag = node.tagName.toLowerCase();
+            const parts = node.textContent.trim().split(/\s+/).filter(Boolean);
+            parts.forEach(function (word) {
+              fragments.push('<span class="word-mask"><span class="word-inner"><' + tag + '>' + word + '</' + tag + '></span></span>');
+            });
+          }
+        });
+        el.innerHTML = fragments.join("");
+      }
+
+      document.querySelectorAll("[data-split-words]").forEach(splitTextIntoWords);
+
+      let lenisInstance = null;
+      const toProjectsBtn = document.getElementById("btn-to-projects");
+
+      function scrollToProjects(e) {
+        if (e) e.preventDefault();
+        const target = document.getElementById("projects-section");
+        if (!target) return;
+        if (lenisInstance) {
+          lenisInstance.scrollTo(target, { offset: -86, duration: 1.1 });
+        } else {
+          const topPos = target.getBoundingClientRect().top + window.pageYOffset - 86;
+          window.scrollTo({ top: topPos, behavior: "smooth" });
+        }
+      }
+
+      if (toProjectsBtn) {
+        toProjectsBtn.addEventListener("click", scrollToProjects);
+      }
+
+      window.addEventListener("load", function () {
+        if (typeof window.Lenis !== "undefined") {
+          lenisInstance = new window.Lenis({
+            duration: 1.15,
+            easing: function (t) { return Math.min(1, 1.001 - Math.pow(2, -10 * t)); },
+            smoothWheel: true
+          });
+        }
+
+        if (typeof window.gsap !== "undefined") {
+          window.gsap.from(".hero-title .word-inner", {
+            yPercent: 115,
+            opacity: 0,
+            duration: 0.75,
+            stagger: 0.055,
+            ease: "power3.out"
+          });
+
+          if (typeof window.ScrollTrigger !== "undefined") {
+            window.gsap.registerPlugin(window.ScrollTrigger);
+            if (lenisInstance) {
+              lenisInstance.on("scroll", window.ScrollTrigger.update);
+            }
+
+            window.gsap.from("#projects-section .word-inner", {
+              yPercent: 115,
+              opacity: 0,
+              duration: 0.72,
+              stagger: 0.06,
+              ease: "power3.out",
+              scrollTrigger: {
+                trigger: "#projects-section",
+                start: "top 86%",
+                toggleActions: "play none none reverse"
+              }
+            });
+
+            window.gsap.from(".project-card", {
+              y: 28,
+              opacity: 0,
+              duration: 0.7,
+              stagger: 0.14,
+              ease: "power3.out",
+              scrollTrigger: {
+                trigger: ".project-grid",
+                start: "top 88%",
+                toggleActions: "play none none reverse"
+              }
+            });
+          }
+
+          if (lenisInstance) {
+            window.gsap.ticker.add(function (time) {
+              lenisInstance.raf(time * 1000);
+            });
+            window.gsap.ticker.lagSmoothing(0);
+          }
+        } else if (lenisInstance) {
+          function lenisRaf(time) {
+            lenisInstance.raf(time);
+            requestAnimationFrame(lenisRaf);
+          }
+          requestAnimationFrame(lenisRaf);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
